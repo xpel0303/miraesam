@@ -3,6 +3,7 @@
 exam_extract : 올린 파일 → 쪽 이미지(방향 보정) → 2쪽씩 Gemini 로 문항 옮기기 → 합치기·검사
                쪽 묶음마다 저장하므로 서버가 재시작돼도 끝난 묶음은 건너뜀.
 exam_pdf     : 분석지 PDF
+exam_insight : 카드뉴스(난이도·1등급 컷·등급을 가른 문항·어휘·적중·보완) + 한 장 요약 PNG
 """
 import re
 from datetime import datetime
@@ -158,6 +159,10 @@ def extract(ctx: JobContext) -> dict:
             _fill_from_header(p, meta, db)
             if auto:
                 p.title = auto_title(p)
+            # 다 읽으면 카드뉴스 분석도 바로 (선생님 키로)
+            from ..jobs import enqueue
+            enqueue(db, academy_id=p.academy_id, teacher_id=ctx.teacher_id, kind="exam_insight",
+                    title=f"{p.title} 분석 카드뉴스", payload={"paper_id": pid})
         return {"paper_id": pid, "questions": len(qs)}
     except llm.LLMError as e:
         _set(pid, status="failed", error=str(e))
@@ -230,3 +235,103 @@ def make_pdf(ctx: JobContext) -> dict:
         if old:
             db.execute(delete(StoredFile).where(StoredFile.id == old))
     return {"file_id": fid, "filename": name}
+
+
+def exam_label(p: ExamPaper) -> dict:
+    """카드 머리줄 '2026 전주여고 1학년 · 2학기 2차' 와 '기말고사/중간고사'."""
+    g = re.search(r"\d", p.grade or "")
+    head = " ".join(x for x in [str(p.year or ""), p.school.name if p.school else "", f"{g.group()}학년" if g else (p.grade or "")] if x)
+    when = " ".join(x for x in [f"{p.semester}학기" if p.semester else "", f"{p.term}차" if p.term else ""] if x)
+    label = " · ".join(x for x in [head, when] if x) or p.title
+    kind = "기말고사" if p.term == 2 else "중간고사" if p.term == 1 else "기출"
+    return {"label": label, "kind": kind}
+
+
+def _png_pages(pdf: bytes, px_width: int, trim: bool = False) -> list[bytes]:
+    import io
+    import pypdfium2 as pdfium
+    doc = pdfium.PdfDocument(pdf)
+    out = []
+    for page in doc:
+        w, _ = page.get_size()
+        im = page.render(scale=px_width / w).to_pil().convert("RGB")
+        if trim:  # 한 장 요약: 아래 빈 곳 잘라 냄
+            from PIL import ImageChops, Image
+            box = ImageChops.difference(im, Image.new("RGB", im.size, "white")).getbbox()
+            if box:
+                im = im.crop((0, 0, im.width, min(im.height, box[3] + 60)))
+        b = io.BytesIO()
+        im.save(b, "PNG", optimize=True)
+        out.append(b.getvalue())
+        im.close()
+    doc.close()
+    return out
+
+
+@job_handler("exam_insight")
+def make_insight(ctx: JobContext) -> dict:
+    """기출 분석 카드뉴스(1080×1350 PNG 여러 장 + PDF) + 한 장 요약(PNG)."""
+    import io
+    import zipfile
+    from ..exam import insight
+    from ..models import MockSet
+    pid = ctx.payload["paper_id"]
+    with session_scope() as db:
+        p = db.get(ExamPaper, pid)
+        academy = db.get(Academy, p.academy_id)
+        db.expunge(academy)
+        qs = [dict(q) for q in p.questions or []]
+        info = exam_label(p)
+        opts = dict((p.meta or {}).get("insight_opts") or {})
+        mocks = [m for m in (db.get(MockSet, i) for i in opts.get("mocks") or []) if m and m.academy_id == p.academy_id]
+        for m in mocks:
+            db.expunge(m)
+        old = dict((p.meta or {}).get("insight_files") or {})
+        title = p.title
+    if not qs:
+        raise llm.LLMError("문항이 없어서 분석할 수 없어요.")
+    qs = spec.fill_points(qs)
+    st = spec.stats(qs)
+    matches = insight.match_mocks(qs, mocks) if mocks else None
+    reuse = ctx.payload.get("reuse")  # 글은 그대로, 그림만 다시
+    if reuse and (p_ins := _get_meta(pid).get("insight")):
+        ins = p_ins
+    else:
+        ctx.step("Gemini가 난이도·등급 컷을 판단하는 중", 20)
+        key, model = ctx.gemini()
+        raw = llm.generate(key, insight.prompt(info, qs, st, opts.get("memo", ""), matches, insight.mock_summary(mocks)),
+                           system=insight.SYSTEM, model=model, json_mode=True, temperature=0.4)
+        if isinstance(raw, str):
+            import json
+            raw = json.loads(raw)
+        ins = insight.clean(raw, qs, st, matches)
+    ctx.step("카드뉴스 그리는 중", 55)
+    pages = 5 + (1 if ins.get("cut") else 0) + (1 if ins.get("hits") else 0)
+    base = {"academy": academy, "info": info, "ins": ins, "pages": pages, "doc_title": f"{title} · 기출 분석 카드뉴스"}
+    cards_pdf = render_pdf("pdf/exam_cards.html", base)
+    ctx.step("한 장 요약 그리는 중", 75)
+    poster_pdf = render_pdf("pdf/exam_poster.html", base)
+    ctx.step("그림 파일로 바꾸는 중", 88)
+    cards = _png_pages(cards_pdf, 1080)
+    poster = _png_pages(poster_pdf, 1580, trim=True)[0]
+    z = io.BytesIO()
+    with zipfile.ZipFile(z, "w") as zf:
+        for i, png in enumerate(cards, 1):
+            zf.writestr(f"{i:02d}.png", png)
+        zf.writestr("한장요약.png", poster)
+    files = {"cards": [ctx.save_file(f"{title}_카드{i}.png", "image/png", b) for i, b in enumerate(cards, 1)],
+             "poster": ctx.save_file(f"{title}_한장요약.png", "image/png", poster),
+             "zip": ctx.save_file(f"{title}_카드뉴스.zip", "application/zip", z.getvalue()),
+             "pdf": ctx.save_file(f"{title}_카드뉴스.pdf", "application/pdf", cards_pdf)}
+    with session_scope() as db:
+        p = db.get(ExamPaper, pid)
+        p.meta = {**(p.meta or {}), "insight": ins, "insight_files": files}
+        ids = [i for v in old.values() for i in (v if isinstance(v, list) else [v]) if i]
+        if ids:
+            db.execute(delete(StoredFile).where(StoredFile.id.in_(ids)))
+    return {"paper_id": pid, "cards": len(cards)}
+
+
+def _get_meta(pid: int) -> dict:
+    with session_scope() as db:
+        return dict(db.get(ExamPaper, pid).meta or {})

@@ -145,7 +145,15 @@ def detail(pid: int, request: Request, pdf_job: int | None = None, teacher: Teac
     if p.school_id:
         others = list(db.execute(select(ExamPaper).where(ExamPaper.school_id == p.school_id, ExamPaper.id != p.id, ExamPaper.status == "done")
                                  .order_by(ExamPaper.year.desc(), ExamPaper.semester.desc(), ExamPaper.term.desc())).scalars())
+    from ..models import MockSet
+    ins_jobs = [j for j in db.execute(select(Job).where(Job.academy_id == p.academy_id, Job.kind == "exam_insight").order_by(Job.id.desc()).limit(20)).scalars()
+                if (j.payload or {}).get("paper_id") == p.id]
+    ins_job = next((j for j in ins_jobs if j.status in ("queued", "running")), None) or (ins_jobs[0] if ins_jobs and ins_jobs[0].status == "failed" else None)
+    mocks = list(db.execute(select(MockSet).where(MockSet.academy_id == p.academy_id, MockSet.status == "done").order_by(MockSet.id.desc()).limit(60)).scalars())
+    mocks.sort(key=lambda m: (m.school_id != p.school_id or not p.school_id, m.template_id != p.id))
     return render(request, "exam/detail.html", {
+        "ins": (p.meta or {}).get("insight"), "ins_files": (p.meta or {}).get("insight_files") or {}, "ins_opts": (p.meta or {}).get("insight_opts") or {},
+        "ins_job": ins_job, "mocks": mocks[:30],
         "teacher": teacher, "p": p, "job": job, "busy": _busy(db, p), "qs": qs, "st": st, "notes": spec.notes(qs, st) if st else [],
         "types": spec.TYPE_ORDER, "fmt": spec._f, "schools": _schools(db, teacher), "grades": GRADES, "report": report, "others": others,
         "pdf_job": pdf_job, "active": "exam",
@@ -283,6 +291,21 @@ def make_pdf(pid: int, request: Request, teacher: Teacher = Depends(current_teac
         return _go(f"/exam/{pid}")
     job = enqueue(db, academy_id=p.academy_id, teacher_id=teacher.id, kind="exam_pdf", title=f"기출 분석지 · {p.title}", payload={"paper_id": p.id})
     return _go(f"/exam/{pid}?pdf_job={job.id}#out")
+
+
+@router.post("/{pid}/insight")
+async def make_insight(pid: int, request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
+    """카드뉴스·한 장 요약 다시 만들기 (적중 비교할 학원 모의고사·메모)."""
+    p = _own(db, pid, teacher)
+    if not p.questions:
+        flash(request, "문항이 없어요.", "error")
+        return _go(f"/exam/{pid}")
+    form = await request.form()
+    mocks = [int(x) for x in form.getlist("mocks") if str(x).isdigit()][:6]
+    p.meta = {**(p.meta or {}), "insight_opts": {"mocks": mocks, "memo": str(form.get("memo") or "")[:1500]}}
+    enqueue(db, academy_id=p.academy_id, teacher_id=teacher.id, kind="exam_insight", title=f"{p.title} 분석 카드뉴스",
+            payload={"paper_id": p.id, "reuse": form.get("reuse") == "1"})
+    return _go(f"/exam/{pid}#insight")
 
 
 @router.post("/{pid}/to_report")

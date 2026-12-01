@@ -14,6 +14,45 @@
 {% for w in p.warnings %}<div class="flash small">{{ w }}</div>{% endfor %}
 
 {% if qs and not busy %}
+<section class="panel ins" id="insight">
+  <h2>📊 분석 카드뉴스 <span class="small muted">학부모·학생에게 보낼 그림 (1080×1350 카드 + 한 장 요약)</span></h2>
+  {% if ins_job %}<div class="job" data-job-id="{{ ins_job.id }}" data-reload></div>{% endif %}
+  {% if ins and ins_files.cards %}
+    <div class="ins-strip">
+      {% for fid in ins_files.cards %}<a href="/files/{{ fid }}" target="_blank" rel="noopener"><img src="/files/{{ fid }}" alt="카드 {{ loop.index }}" loading="lazy"></a>{% endfor %}
+      <a class="poster" href="/files/{{ ins_files.poster }}" target="_blank" rel="noopener"><img src="/files/{{ ins_files.poster }}" alt="한 장 요약" loading="lazy"></a>
+    </div>
+    <div class="actions" style="margin-top:10px">
+      <a class="btn" href="/files/{{ ins_files.zip }}">⬇ 카드 그림 전부 (zip)</a>
+      <a class="btn ghost" href="/files/{{ ins_files.poster }}" download>⬇ 한 장 요약 그림</a>
+      <a class="btn ghost" href="/files/{{ ins_files.pdf }}" target="_blank" rel="noopener">카드뉴스 PDF</a>
+    </div>
+    <p class="small muted" style="margin:6px 0 0">난이도 <b>{{ ins.difficulty_word }}</b>{% if ins.cut %} · 예상 1등급 컷 <b>{{ ins.cut[0] }}~{{ ins.cut[1] }}점</b>{% endif %}{% if ins.hits %} · 학원 모의고사 적중 <b>{{ ins.hits.hit }}/{{ ins.hits.total }}</b>{% endif %} — AI 판단이라 꼭 한 번 보고 보내 주세요.</p>
+  {% elif not ins_job %}<p class="small muted">아직 없어요. 아래 '만들기'를 누르면 1~2분 걸려요.</p>{% endif %}
+  <details class="ins-opt" {% if not ins %}open{% endif %}>
+    <summary>{{ "다시 만들기 · 적중 비교할 학원 모의고사 고르기" if ins else "만들기" }}</summary>
+    <form method="post" action="/exam/{{ p.id }}/insight">
+      <p class="small" style="margin:8px 0 4px"><b>학원 직전 모의고사</b> — 고르면 실제 시험 지문과 겹친 개수(적중)를 세어 카드에 넣어요. (최대 6개)</p>
+      {% if mocks %}<div class="ins-mocks">{% for m in mocks %}<label><input type="checkbox" name="mocks" value="{{ m.id }}" {% if m.id in (ins_opts.mocks or []) %}checked{% endif %}> {{ m.title }}</label>{% endfor %}</div>
+      {% else %}<p class="small muted">만든 동형 모의고사가 아직 없어요.</p>{% endif %}
+      <p class="small" style="margin:10px 0 4px"><b>메모</b> (선택) — 교과서 범위, 실제 평균, 학생들 반응 등을 적으면 판단에 써요.</p>
+      <textarea name="memo" rows="3" placeholder="예) 교과서 4·5과, 외부 지문은 고2 모의고사. 반 평균 71점.">{{ ins_opts.memo or "" }}</textarea>
+      <div class="actions" style="margin-top:8px">
+        <button class="btn" type="submit">{{ "다시 분석해서 만들기" if ins else "카드뉴스 만들기" }}</button>
+        {% if ins %}<button class="btn ghost" type="submit" name="reuse" value="1">글은 그대로, 그림만 다시</button>{% endif %}
+      </div>
+    </form>
+  </details>
+</section>
+<style>
+.ins-strip { display: flex; gap: 10px; overflow-x: auto; padding: 6px 0 10px; }
+.ins-strip img { height: 260px; border-radius: 10px; border: 1px solid var(--line, #e5e7eb); display: block; }
+.ins-strip .poster img { height: 260px; }
+.ins-mocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 14px; max-height: 200px; overflow: auto; }
+.ins-mocks label { font-size: 14px; }
+.ins-opt summary { cursor: pointer; font-weight: 700; margin-top: 8px; }
+.ins textarea { width: 100%; }
+</style>
 <section class="panel" id="out">
   <div class="actions">
     <form method="post" action="/exam/{{ p.id }}/pdf"><button class="btn" type="submit">분석지 PDF 만들기</button></form>

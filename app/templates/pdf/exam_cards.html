@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>{{ doc_title }}</title>
+<style>
+{% include "pdf/_exam_style.html" %}
+@page { size: 1080px 1350px; margin: 0; }
+.card { width: 1080px; height: 1350px; padding: 56px 84px 0; position: relative; page-break-after: always; background: #fff; overflow: hidden; }
+.card:last-child { page-break-after: auto; }
+.card.cover { background: #FFF4F6; } .card.green { background: #F4F9F6; }
+.top { font-size: 22px; color: var(--ink3); }
+.foot { position: absolute; left: 84px; right: 84px; bottom: 40px; border-top: 2px solid var(--line); padding-top: 22px; display: flex; justify-content: space-between; font-size: 21px; color: var(--ink3); }
+h1.t { font-size: 54px; font-weight: 800; margin: 52px 0 40px; display: flex; align-items: center; gap: 18px; letter-spacing: -1px; }
+h1.t .num { font-size: 26px; padding: 6px 14px; }
+.pill { display: inline-block; background: var(--pink); color: #fff; font-weight: 800; font-size: 30px; border-radius: 999px; padding: 12px 28px; margin-top: 70px; }
+.big { font-size: 86px; font-weight: 800; line-height: 1.22; margin: 44px 0 56px; letter-spacing: -2px; }
+.two { display: flex; gap: 30px; }
+.box { flex: 1; background: #fff; border-radius: 28px; padding: 34px 38px; box-shadow: 0 6px 24px rgba(232,69,111,.07); }
+.box .k { font-size: 27px; color: var(--ink2); }
+.box .v { font-size: 90px; font-weight: 800; color: var(--pink); line-height: 1.1; margin-top: 10px; }
+.box .v small { font-size: 40px; }
+.box .s { font-size: 26px; color: var(--ink2); margin-top: 6px; }
+.dots i { width: 30px; height: 30px; margin-right: 10px; }
+.chips { margin-top: 46px; }
+.chips .chip { font-size: 29px; padding: 12px 28px; margin: 0 12px 16px 0; }
+.split { display: flex; height: 90px; border-radius: 20px; overflow: hidden; font-size: 32px; font-weight: 800; color: #fff; }
+.split div { display: flex; align-items: center; justify-content: center; }
+.pbox { flex: 1; border-radius: 24px; padding: 32px 34px; font-size: 28px; line-height: 1.75; }
+.pbox h3 { font-size: 34px; margin: 0 0 12px; }
+.sub { font-size: 34px; font-weight: 800; color: var(--navy); margin: 56px 0 24px; }
+.brow { display: flex; align-items: center; gap: 30px; margin: 0 0 22px; font-size: 30px; font-weight: 800; }
+.brow .l { width: 160px; } .brow .bar { flex: 1; height: 40px; } .brow .r { width: 110px; text-align: right; }
+.bul { list-style: none; padding: 0; margin: 30px 0 0; }
+.bul li { position: relative; padding: 18px 0 20px 36px; font-size: 29px; line-height: 1.55; border-bottom: 2px dashed var(--line); color: var(--ink); }
+.bul li::before { content: ""; position: absolute; left: 0; top: 30px; width: 15px; height: 15px; border-radius: 50%; background: var(--pink); }
+.krow { display: flex; align-items: center; gap: 26px; background: #F5F6FA; border-radius: 24px; padding: 24px 26px; margin-bottom: 18px; }
+.krow .n { width: 120px; height: 72px; border-radius: 14px; background: var(--navy); color: #fff; font-size: 38px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none; }
+.krow .n.sa { background: var(--pink); font-size: 30px; }
+.krow .nm { font-size: 31px; font-weight: 800; } .krow .pts { font-size: 24px; padding: 3px 12px; margin-left: 12px; }
+.krow .d { font-size: 27px; color: var(--ink2); margin-top: 6px; }
+.note { font-size: 26px; line-height: 1.75; color: var(--ink2); margin-top: 16px; } .note b { color: var(--ink); }
+.call { background: var(--pink); color: #fff; border-radius: 24px; padding: 24px 30px; font-size: 28px; line-height: 1.5; margin-top: 30px; }
+.lvl span { font-size: 27px; padding: 30px 0; white-space: nowrap; }
+.vts { margin: 0 0 18px; } .vts .vt { font-size: 32px; padding: 12px 24px; margin: 0 12px 16px 0; }
+.cutbig { text-align: center; font-size: 210px; font-weight: 800; color: var(--pink); line-height: 1; margin-top: 10px; letter-spacing: -4px; }
+.cutbig i { font-style: normal; color: var(--pink-soft); font-size: 120px; }
+.cutsub { text-align: center; font-size: 34px; color: var(--ink2); margin: 14px 0 40px; }
+.scale { position: relative; margin: 0 20px; height: 30px; background: #EFEFF4; border-radius: 999px; }
+.scale i { position: absolute; top: 0; height: 30px; background: var(--pink); border-radius: 999px; }
+.ticks { display: flex; justify-content: space-between; margin: 14px 20px 40px; font-size: 24px; color: var(--ink3); }
+.hitbox { display: flex; align-items: center; gap: 40px; background: #fff; border-radius: 28px; padding: 40px 44px; box-shadow: 0 6px 24px rgba(46,139,87,.08); }
+.hitbox .h { font-size: 170px; font-weight: 800; color: var(--green); line-height: 1; white-space: nowrap; }
+.hitbox .h small { font-size: 80px; color: #8FCBA7; }
+.hitbox .t { font-size: 32px; line-height: 1.55; }
+.hrow { background: #fff; border-radius: 20px; padding: 28px 28px; margin-top: 20px; font-size: 29px; line-height: 1.5; }
+.hrow .tag { font-size: 24px; padding: 4px 12px; margin-right: 10px; }
+table.cmp { width: 100%; border-collapse: collapse; font-size: 28px; margin-top: 30px; }
+table.cmp th { background: var(--navy); color: #fff; padding: 20px; font-weight: 800; }
+table.cmp th:first-child { background: none; }
+table.cmp td { padding: 28px 16px; border-bottom: 2px solid var(--line); }
+table.cmp td:first-child { color: var(--navy); font-weight: 800; width: 220px; }
+table.cmp td:last-child { color: var(--ink3); }
+.plan { background: var(--pink-bg); border-radius: 28px; padding: 34px 40px; margin-top: 36px; }
+.plan h3 { color: #C42552; font-size: 38px; margin: 0 0 16px; }
+.plan li { font-size: 30px; line-height: 1.5; margin: 14px 0; }
+</style></head><body>
+{% set I = ins %}
+{% macro head() %}<div class="top">{{ info.label }}</div>{% endmacro %}
+{% macro foot(n) %}<div class="foot"><span>{{ academy.name if academy else "미래샘 영어연구소" }}</span><span>{{ n }} / {{ pages }}</span></div>{% endmacro %}
+{% set ns = namespace(p=0) %}
+
+{# 1 표지 #}{% set ns.p = ns.p + 1 %}
+<section class="card cover">{{ head() }}
+  <span class="pill">{{ info.kind }} 분석</span>
+  <div class="big">{{ I.headline[0] }}<br><span class="hl">{{ I.headline[1] }}</span>{{ I.headline[2] }}<br>{{ I.headline[3] }}</div>
+  <div class="two">
+    <div class="box"><div class="k">체감 난이도</div><div class="v">{{ I.difficulty_word }}</div>
+      <div class="dots" style="margin-top:14px">{% for k in range(5) %}<i class="{{ '' if k < I.difficulty else 'off' }}"></i>{% endfor %}</div></div>
+    <div class="box"><div class="k">예상 1등급 컷</div>{% if I.cut %}<div class="v">{{ I.cut[0] }}~{{ I.cut[1] }}<small>점</small></div>{% else %}<div class="v">—</div>{% endif %}
+      <div class="s">5등급제 · 상위 10%</div></div>
+  </div>
+  <div class="chips">
+    <span class="chip line">선택형 {{ I.mc }} · {{ I.mc_points }}점</span><span class="chip line">서답형 {{ I.sa }} · {{ I.sa_points }}점</span>
+    {% if I.external is not none %}<span class="chip line">외부 지문 약 {{ I.external }}%</span>{% endif %}<br>
+    {% if I.hits %}<span class="chip fill">학원 모의고사 지문 적중 {{ I.hits.hit }}/{{ I.hits.total }}</span>{% endif %}
+  </div>
+  {{ foot(ns.p) }}</section>
+
+{# 2 시험 구성 #}{% set ns.p = ns.p + 1 %}
+<section class="card">{{ head() }}
+  <h1 class="t"><span class="num">0{{ ns.p - 1 }}</span>시험 구성</h1>
+  <div class="split"><div style="width:{{ I.mc_share }}%;background:var(--navy)">선택형 {{ I.mc_points }}점</div><div style="width:{{ 100 - I.mc_share }}%;background:var(--pink)">서답형 {{ I.sa_points }}점</div></div>
+  <div class="two" style="margin-top:30px">
+    <div class="pbox" style="background:var(--navy-bg)"><h3>선택형 {{ I.mc }}문항</h3>문항당 <b>{{ I.pt_range }}점</b><br>3점 이상 고배점 <b>{{ I.hi_count }}문항</b></div>
+    <div class="pbox" style="background:var(--pink-bg)"><h3>서답형 {{ I.sa }}문항</h3>{{ I.sa_desc }}<br><b>{{ I.sa_key }}</b></div>
+  </div>
+  {% if I.textbook is not none %}
+  <div class="sub">지문 출처</div>
+  <div class="brow"><span class="l">교과서</span><div class="bar"><i style="width:{{ I.textbook }}%;background:var(--navy-soft)"></i></div><span class="r">약 {{ I.textbook }}%</span></div>
+  <div class="brow"><span class="l">외부 지문</span><div class="bar"><i style="width:{{ I.external }}%;background:var(--pink)"></i></div><span class="r">약 {{ I.external }}%</span></div>
+  <ul class="bul">{% if I.textbook_desc %}<li><b>교과서</b> — {{ I.textbook_desc }}</li>{% endif %}{% if I.external_desc %}<li><b>외부 지문</b> — {{ I.external_desc }}</li>{% endif %}</ul>
+  {% endif %}
+  {{ foot(ns.p) }}</section>
+
+{# 3 등급을 가른 문항 #}{% set ns.p = ns.p + 1 %}
+<section class="card">{{ head() }}
+  <h1 class="t"><span class="num">0{{ ns.p - 1 }}</span>난이도 <span class="hl">{{ I.difficulty_word }}</span> · 등급을 가른 문항</h1>
+  {% for k in I.killers %}
+  <div class="krow"><div class="n {{ 'sa' if not k.label.isdigit() else '' }}">{{ k.label }}</div>
+    <div><div><span class="nm">{{ k.name }}</span>{% if k.points %}<span class="pts">{{ k.points }}점</span>{% endif %}</div><div class="d">{{ k.desc }}</div></div></div>
+  {% endfor %}
+  <div class="note">{% if I.traps %}<b>함정형</b> {{ I.traps }}<br>{% endif %}{% if I.easy %}<b>쉬운 문항</b> {{ I.easy }}{% endif %}</div>
+  {% if I.callout %}<div class="call">{{ I.callout }}</div>{% endif %}
+  {{ foot(ns.p) }}</section>
+
+{# 4 어휘 수준 #}{% set ns.p = ns.p + 1 %}
+<section class="card">{{ head() }}
+  <h1 class="t"><span class="num">0{{ ns.p - 1 }}</span>어휘 수준</h1>
+  <div class="lvl">{% for l in ["고1 교과서", "고1 모의고사", "고2~고3 모의고사 이상"] %}<span class="{{ 'on' if loop.index0 == I.vocab_level else '' }}">{{ l }}</span>{% endfor %}</div>
+  {% if I.vocab_ext %}<div class="sub" style="margin-top:40px">외부 지문 — 학술 어휘 다수</div>
+  <div class="vts">{% for w in I.vocab_ext %}<span class="vt p">{{ w }}</span>{% endfor %}</div>
+  <div class="note" style="margin-top:0">{{ I.vocab_ext_note }}</div>{% endif %}
+  {% if I.vocab_text %}<div class="sub">{{ I.vocab_text_title or "교과서 어휘" }}</div>
+  <div class="vts">{% for w in I.vocab_text %}<span class="vt n">{{ w }}</span>{% endfor %}</div>
+  <div class="note" style="margin-top:0">{{ I.vocab_text_note }}</div>{% endif %}
+  {{ foot(ns.p) }}</section>
+
+{# 5 예상 1등급 컷 #}{% if I.cut %}{% set ns.p = ns.p + 1 %}
+<section class="card">{{ head() }}
+  <h1 class="t"><span class="num">0{{ ns.p - 1 }}</span>예상 1등급 컷</h1>
+  <div class="cutbig">{{ I.cut[0] }}<i>~</i>{{ I.cut[1] }}</div>
+  <div class="cutsub">점 (원점수)</div>
+  {% set lo = [I.cut[0], 70]|max %}
+  <div class="scale"><i style="left:{{ (lo - 70) / 30 * 100 }}%;width:{{ ([I.cut[1] - lo, 1]|max) / 30 * 100 }}%"></i></div>
+  <div class="ticks"><span>70</span><span>80</span><span>90</span><span>100</span></div>
+  <ul class="bul"><li><b>5등급제</b> — 1등급 = 상위 10%</li>{% for n in I.cut_notes %}<li>{{ n }}</li>{% endfor %}</ul>
+  <div class="note">※ 시험지 기준 추정치입니다. 실제 평균·표준편차가 나오면 보정이 필요해요.</div>
+  {{ foot(ns.p) }}</section>{% endif %}
+
+{# 6 적중 #}{% if I.hits %}{% set ns.p = ns.p + 1 %}
+<section class="card green">{{ head() }}
+  <h1 class="t"><span class="num">0{{ ns.p - 1 }}</span>학원 직전 모의고사 <span style="color:var(--pink)">적중</span></h1>
+  <div class="hitbox"><div class="h">{{ I.hits.hit }}<small>/{{ I.hits.total }}</small></div>
+    <div class="t">실제 시험 독해 지문 중<br><b>{{ I.hits.hit }}개를 직전 모의고사</b>에서<br>미리 풀었어요 <span style="color:var(--ink3);font-size:26px">(약 {{ I.hits.pct }}%)</span></div></div>
+  {% for t in I.hits.tags %}<div class="hrow"><span class="tag {{ 'p' if '핵심' in t.tag else 'g' }}">{{ t.tag }}</span><b>{{ t.label }}{{ "번" if t.label.isdigit() else "" }}</b> {{ t.text }}</div>{% endfor %}
+  <div class="note">{% for n in I.hits.notes %}{{ n }}<br>{% endfor %}</div>
+  {{ foot(ns.p) }}</section>{% endif %}
+
+{# 7 보완 #}{% set ns.p = ns.p + 1 %}
+<section class="card">{{ head() }}
+  <h1 class="t"><span class="num">0{{ ns.p - 1 }}</span>다음 시험 <span class="hl">보완</span> 포인트</h1>
+  <div style="font-size:31px">{{ I.next.intro }}</div>
+  {% if I.next.rows %}<table class="cmp"><tr><th></th><th>실제 시험</th><th>학원 모의고사</th></tr>
+    {% for r in I.next.rows %}<tr><td>{{ r.k }}</td><td>{{ r.real }}</td><td>{{ r.ours }}</td></tr>{% endfor %}</table>{% endif %}
+  {% if I.next.plan %}<div class="plan"><h3>▲ 이렇게 보강합니다</h3><ul>{% for x in I.next.plan %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
+  {{ foot(ns.p) }}</section>
+</body></html>

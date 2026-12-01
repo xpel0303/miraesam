@@ -112,6 +112,8 @@ def fake_generate(prompt: str, *, system: str | None = None, json_mode: bool = F
         ids = ["u59", "u55"] if any(w in t for w in ("energy", "climate", "carbon", "ecosystem")) else ["u44", "u48"]
         return json.dumps({"topic": "가짜 주제", "links": [{"id": i, "fit": "높음" if k == 0 else "보통", "reason": "지문의 내용이 이 단원 개념과 이어져요 (가짜 답).",
                                                          "terms": ["지속가능성"]} for k, i in enumerate(ids)]}, ensure_ascii=False)
+    if system and "기출 분석 카드뉴스" in system:
+        return _insight(prompt)
     if system and "직전대비" in system:
         return _final(prompt)
     if system and "영어 단어장" in system:
@@ -459,3 +461,28 @@ def _final(prompt: str) -> dict:
             "blanks": blanks[:9], "fix": fix, "arrange": arrange,
             "compose": {"n": 1, "ko": "[가짜] 영작할 우리말", "conditions": ["[가짜] 조건 1", "[가짜] 조건 2", "[가짜] 조건 3"], "answer": ss[0] if ss else "", "grading": "[가짜] 채점 기준"},
             "insert_n": max(2, len(ss) // 2 + 1)}
+
+
+def _insight(prompt: str) -> dict:
+    labs = re.findall(r"^\[(\d+)번\]", prompt, re.M)
+    sa = re.findall(r"^\[(서[^\]]*)\]", prompt, re.M)
+    ks = (labs[-4:] + [x.replace("서답형 ", "서답").replace(" ", "") for x in sa[-1:]])[:5]
+    hit = "[학원 직전 모의고사" in prompt
+    return {"headline": ["[가짜] 교과서는 쉽게,", "외부 지문·서술형", "에서", "갈린 시험"], "difficulty": 4, "difficulty_word": "상",
+            "cut": [83, 88], "cut_notes": ["[가짜] 선택형 고난도 1~2개 오답까지가 1등급권", "[가짜] 서답 부분점수가 최대 변수"],
+            "source": {"textbook": 35, "textbook_desc": "[가짜] 교과서 4·5과 → 어법·영영풀이", "external_desc": "[가짜] 고2~3 모의고사 계열 → 빈칸·순서·삽입"},
+            "parts": {"sa_desc": "[가짜] 단답 2 · 서술 4", "sa_key": "[가짜] 마지막 서답이 10점"},
+            "killers": [{"label": k, "name": "[가짜] 빈칸 추론", "desc": "[가짜] 추상적 개념어 — 보기가 모두 그럴듯함"} for k in ks],
+            "traps": "[가짜] 3번·9번 — 보기 하나만 살짝 바꿈", "easy": "[가짜] 1·2·4·5번 (교과서 본문 그대로)",
+            "callout": "[가짜] 외부 지문의 추상 어휘가 체감 난이도를 가장 크게 올렸어요.", "vocab_level": 2,
+            "vocab_ext": ["paradigm", "cognitive", "inherent", "allocate", "empirical", "discourse", "intrinsic", "mitigate", "constrain", "facilitate", "deviate", "reciprocal"],
+            "vocab_ext_note": "[가짜] 수능 상위권 어휘 — 뜻만 알면 풀리는 문항이 많았어요",
+            "vocab_text": ["sustain", "conserve", "habitat", "diverse", "impact", "species"], "vocab_text_title": "[가짜] 교과서 어휘 — 서답 1번 영영풀이",
+            "vocab_text_note": "[가짜] 교과서 단어장만 외웠다면 맞힐 수 있었어요",
+            "hits": {"tags": [{"tag": "핵심 적중", "label": labs[0] if labs else "1", "text": "[가짜] 모의고사 A형 3번과 같은 지문·같은 유형"},
+                              {"tag": "같은 유형", "label": labs[1] if len(labs) > 1 else "2", "text": "[가짜] B형 7번 순서 배열과 같은 구조"}],
+                     "notes": ["[가짜] 독해 지문은 대부분 미리 풀어 본 지문이었어요", "[가짜] 서답형 조건 영작도 비슷한 문장이 나왔어요"]} if hit else None,
+            "next": {"intro": "[가짜] 지문은 다 알았지만, 처음 보는 문제 형식에서 점수가 갈렸어요.",
+                     "rows": [{"k": "선택형 수", "real": "24문항", "ours": "20문항"}, {"k": "적용형", "real": "2문항", "ours": "—"},
+                              {"k": "영어 설명 서술", "real": "1문항 (10점)", "ours": "—"}],
+                     "plan": ["[가짜] 표·자료 적용형 문항을 모의고사에 넣기", "[가짜] 영어로 설명하는 서술형 연습", "[가짜] 문장 단위 어법 판단 훈련"]}}
