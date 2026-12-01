@@ -4,6 +4,7 @@
 <p class="small"><a href="/mock">동형 모의고사</a></p>
 <h1>새 동형 모의고사</h1>
 <p class="lead">학교 시험지를 고르면 그 시험과 똑같은 틀(문항 수·번호·배점·유형·발문·서술형 조건)로 새 시험지를 만들어요. 시험지는 <a href="/exam/new">기출 분석</a>에 먼저 올려 주세요.</p>
+{% if form.from_title %}<div class="flash" role="status">'{{ form.from_title }}'의 지문 {{ form.passages|length }}개를 그대로 넣어 두었어요. 본뜰 시험지·목표 어법·지시사항을 바꿔서 새로 만들어 보세요.</div>{% endif %}
 {% if errors %}<div class="flash error" role="alert">{% for e in errors %}{{ e }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
 {% if not papers %}
 <div class="panel empty"><p>본뜰 학교 기출이 아직 없어요. <a href="/exam/new">기출 분석</a>에 학교 시험지를 먼저 올려 주세요.</p></div>

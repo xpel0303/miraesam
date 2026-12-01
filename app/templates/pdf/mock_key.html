@@ -21,7 +21,7 @@
 {% endblock %}
 {% block body %}
 {% set mcs = items|selectattr("kind", "equalto", "mc")|list %}{% set sas = items|selectattr("kind", "equalto", "sa")|list %}
-<h1>[정답 및 해설] {{ h.t1 }} 동형 모의시험 {{ h.round }}회</h1>
+<h1>[정답 및 해설] {{ h.t1 }}{% if h.t2 %} {{ h.t2 }}{% endif %}</h1>
 <p class="sub">선택형 {{ c.mc }}문항 {{ spec.fmt(c.mc_pts) }}점{% if c.sa %} · 서답형 {{ c.sa }}문항 {{ spec.fmt(c.sa_pts) }}점{% endif %} · 총 {{ spec.fmt(c.total) }}점{% if m.options.range %} · 범위: {{ m.options.range }}{% endif %}</p>
 {% for row in mcs|batch(15) %}
 <table class="quick"><tr>{% for it in row %}<th>{{ it.label }}</th>{% endfor %}</tr>

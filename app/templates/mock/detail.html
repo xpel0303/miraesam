@@ -21,6 +21,8 @@
     {% if m.options.dirty %}<p class="small" style="margin:10px 0 0;color:var(--err)">고친 내용이 아직 PDF에 반영되지 않았어요.</p>{% endif %}
   {% elif busy %}<p class="muted small" style="margin:0">다 만들면 여기에 PDF가 생겨요. 만든 문항은 아래에 하나씩 나타나요.</p>
   {% else %}<p class="muted small" style="margin:0">아직 PDF가 없어요.</p>{% endif %}
+  {% if m.passages and m.options.mode != "same" %}<p style="margin:12px 0 0"><a class="btn ghost small" href="/mock/new?from={{ m.id }}">🔁 이 지문 {{ m.passages|length }}개로 다른 동형 모의고사 만들기</a>
+    <span class="small muted">본뜰 시험지·목표 어법·지시사항을 바꿔서 새로 만들어요 (이 시험지는 그대로 남아요)</span></p>{% endif %}
   {% if m.school_id %}<p class="small muted" style="margin:10px 0 0">{% if trend and trend.memo %}이 학교 <a href="/trend/{{ m.school_id }}{{ '?grade=' ~ trend.grade if trend.grade }}">경향 메모</a>를 참고해서 만들었어요.{% else %}<a href="/trend/{{ m.school_id }}">학교 경향분석</a>에서 경향 메모를 만들어 두면 다음부터 더 학교 시험답게 나와요.{% endif %}</p>{% endif %}
   {% if not busy %}<details style="margin-top:10px"><summary class="small">제목·범위 고치기</summary>
     <form method="post" action="/mock/{{ m.id }}/info" style="margin-top:8px">

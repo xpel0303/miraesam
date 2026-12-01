@@ -1,7 +1,7 @@
 """동형 모의고사 화면."""
 import copy
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Query, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -53,9 +53,19 @@ def index(request: Request, teacher: Teacher = Depends(current_teacher), db: Ses
 
 
 @router.get("/new")
-def new(request: Request, template: int | None = None, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
+def new(request: Request, template: int | None = None, src: int | None = Query(None, alias="from"), teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
     papers = _papers(db, teacher)
     form = {"template_id": template or (papers[0].id if papers else None), "mode": "new", "passages": [{}]}
+    if src:  # 이미 만든 동형의 지문으로 다른 형태를 또
+        o = _own(db, src, teacher)
+        if o.passages and (o.options or {}).get("mode") != "same":
+            opt = o.options or {}
+            common = opt.get("grammar", "")
+            def own_g(g):  # 지문별 어법에서 전체 어법 부분은 빼고
+                return " / ".join(x for x in (g or "").split(" / ") if x and x not in common.split(" / "))
+            form.update({"template_id": template or o.template_id or form["template_id"], "range": opt.get("range", ""),
+                         "common_grammar": common, "note": opt.get("note", ""), "from_title": o.title,
+                         "passages": [{"title": p.get("title") or p.get("source") or "", "text": p.get("text", ""), "grammar": own_g(p.get("grammar"))} for p in o.passages]})
     return render(request, "mock/new.html", {"teacher": teacher, "papers": papers, "form": form, "spec": spec, "active": "mock"})
 
 

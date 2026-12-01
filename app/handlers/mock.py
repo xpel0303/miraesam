@@ -185,8 +185,14 @@ def _paper_head(m, school: str) -> dict:
     g = re.sub(r"\D", "", grade or "")
     year = year or datetime.now().year
     t1 = " ".join(x for x in [school, f"{g}학년" if g else grade, f"{sem}학기" if sem else "", f"{term}차고사" if term else ""] if x) or m.title
+    # 선생님이 제목을 직접 적었으면 그 제목을 시험지 머리에 (자동 제목일 때만 본뜬 기출 이름 + 'N회')
+    auto = {f"{school} {grade} 동형 모의고사".strip(), f"{school} {grade} 동형 모의고사 (같은 지문)".strip()}
+    custom = (m.title or "").strip() not in auto | {""}
+    t2 = f"동형 모의시험 {rnd or 1}회"
+    if custom:
+        t1, t2 = m.title.strip(), ""
     return {"year": year, "sem": sem or " ", "term": term or " ", "g": g, "subject": subject, "subject_short": "영어",
-            "t1": t1, "round": rnd or 1, "pages": None, "sheets": None}
+            "t1": t1, "t2": t2, "round": rnd or 1, "pages": None, "sheets": None}
 
 
 def render_mock(ctx: JobContext, mid: int) -> dict:

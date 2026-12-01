@@ -49,7 +49,7 @@
   </div>
   <div class="r">
     <div class="t1">{{ h.t1 }}</div>
-    <div class="t2">동형 모의시험 {{ h.round }}회</div>
+    {% if h.t2 %}<div class="t2">{{ h.t2 }}</div>{% endif %}
   </div>
 </div>
 <div class="cols">
