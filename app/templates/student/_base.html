@@ -6,18 +6,21 @@
 <title>{% block title %}{{ student.name }} · {{ APP_NAME }}{% endblock %}</title>
 <link rel="stylesheet" href="/static/app.css">
 <meta name="robots" content="noindex">
-<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="{{ pwa_brand.icon_url(academy, 192) }}" type="image/png">
 {% set pwa_code = code if code is defined else (student.access_code if student is defined and student else "") %}{% include "_pwa_head.html" %}
 {% if academy.brand_color and academy.brand_color|lower not in ("#3a3a3a", "#f2846b", "#1b2a5c") %}<style>:root { --brand: {{ academy.brand_color }}; --brand-soft: color-mix(in srgb, {{ academy.brand_color }} 18%, #fff); }</style>{% endif %}
 </head>
 <body>
 <div class="student">
   <p class="small muted" style="display:flex;align-items:center;gap:8px;margin-bottom:18px">
-    {% if academy.logo %}<img src="{{ academy.logo }}" alt="" style="height:22px">{% endif %}
-    {% if code %}<a href="/s/{{ code }}" style="text-decoration:none">{% else %}<span>{% endif %}<b style="color:var(--brand)">{{ APP_NAME }}</b> {{ APP_SUB }}{% if code %}</a>{% else %}</span>{% endif %}<span>·</span><span>{{ student.name }}</span>
+    {% if code %}<a href="/s/{{ code }}" style="text-decoration:none;display:flex;align-items:center;gap:8px">{% else %}<span style="display:flex;align-items:center;gap:8px">{% endif %}
+      {% if academy.logo %}<img src="{{ academy.logo }}" alt="{{ academy.name }} 로고" style="height:30px;max-width:130px;object-fit:contain">{% else %}<img src="{{ pwa_brand.icon_url(academy, 192) }}" alt="" style="width:30px;height:30px;border-radius:8px">{% endif %}
+      <b style="color:var(--brand)">{{ academy.name }}</b>{% if code %}</a>{% else %}</span>{% endif %}<span>·</span><span>{{ student.name }}</span>
   </p>
   {% block body %}{% endblock %}
 </div>
+<div class="powered-fixed">powered by 미래샘 영어연구소</div>
+<style>.powered-fixed { position: fixed; right: 10px; bottom: 6px; font-size: 10px; color: #9a9da6; opacity: .7; pointer-events: none; z-index: 5; }</style>
 {% block script %}{% endblock %}
 {% include "_pwa_install.html" %}
 </body>

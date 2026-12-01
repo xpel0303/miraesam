@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{{ APP_NAME }}{% endblock %}</title>
 <link rel="stylesheet" href="/static/app.css">
-<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 {% set academy = teacher.academy if teacher is defined and teacher else None %}
+{% if academy %}<link rel="icon" href="{{ pwa_brand.icon_url(academy, 192) }}" type="image/png">{% else %}<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">{% endif %}
 {% include "_pwa_head.html" %}
 {% if academy and academy.brand_color and academy.brand_color|lower not in ("#3a3a3a", "#f2846b", "#1b2a5c", "") %}<style>:root { --brand: {{ academy.brand_color }}; --brand-soft: color-mix(in srgb, {{ academy.brand_color }} 18%, #fff); }</style>{% endif %}
 <style>
@@ -17,8 +17,9 @@
   .topbar .brand-ac { flex-direction: row; align-items: center; gap: 8px; }
   .topbar .brand-ac .ac-logo { max-height: 28px; max-width: 110px; }
   .topbar .brand-ac .ac-name { font-size: 1rem; }
-  .powered { display: flex; align-items: center; gap: 5px; padding: 10px 8px 4px; font-size: 0.68rem; color: var(--ink-3); opacity: .75; }
-  .powered svg, .powered img { width: 14px; height: 14px; }
+  .powered-fixed { position: fixed; right: 12px; bottom: 8px; display: flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--ink-3); opacity: .7; pointer-events: none; z-index: 5; }
+  .powered-fixed svg { width: 12px; height: 12px; }
+  @media print { .powered-fixed { display: none; } }
 </style>
 </head>
 <body>
@@ -67,12 +68,12 @@
       <form method="post" action="/logout"><button class="linklike" type="submit">로그아웃</button></form>
     </div>
     {% endif %}
-    {% if academy %}<div class="powered">{{ art.logomark(14) }} <span>powered by 미래샘 영어연구소</span></div>{% endif %}
   </aside>
   <main class="main" id="main">
     {% for f in flashes %}<div class="flash {{ f.kind }}" role="status">{{ f.text }}</div>{% endfor %}
     {% block main %}{% endblock %}
   </main>
+  {% if academy %}<div class="powered-fixed">{{ art.logomark(12) }} <span>powered by 미래샘 영어연구소</span></div>{% endif %}
 </div>
 <script src="/static/app.js?v=split2"></script>
 <script src="/static/passage-picker.js?v=all1"></script>

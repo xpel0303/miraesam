@@ -90,6 +90,9 @@ def render(request: Request, name: str, ctx: dict | None = None, status_code: in
     if t is not None and getattr(t, "academy", None) is not None and t.academy.name:  # 선생님 화면: 탭 제목 등은 학원 이름으로
         ctx.setdefault("APP_NAME", t.academy.name)
         ctx.setdefault("APP_SUB", "")
+    elif name.startswith("student/") and getattr(ctx.get("academy"), "name", None):  # 학생 화면도 학원 이름
+        ctx.setdefault("APP_NAME", ctx["academy"].name)
+        ctx.setdefault("APP_SUB", "")
     ctx.setdefault("active", "")
     return templates.TemplateResponse(request, name, ctx, status_code=status_code)
 
