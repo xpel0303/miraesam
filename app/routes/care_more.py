@@ -19,7 +19,7 @@ from ..web import current_teacher, flash, render
 
 router = APIRouter()
 
-CATS = [("reading", "Reading"), ("grammar", "Grammar"), ("writing", "Writing"), ("", "기타")]
+CATS = [("phonics", "Phonics"), ("reading", "Reading"), ("grammar", "Grammar"), ("writing", "Writing"), ("", "기타")]
 COLORS = ["#7FB3E6", "#F2A7A0", "#9ED8B4", "#F6D57A", "#C3A8E8", "#F5B97F", "#8FD3D8", "#D9D9D9"]
 MAX_PHOTO = 20 * 1024 * 1024
 

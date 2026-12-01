@@ -47,7 +47,7 @@ def session_scope():
 ADDED_COLUMNS = [
     ("teachers", "perms", "JSON", "NULL"),  # 선생님 권한(기능 목록)
     ("academies", "app_icon", "TEXT", "NULL"),  # 홈 화면 앱 아이콘
-    ("care_books", "category", "VARCHAR(10)", "''"),  # 교재 구분 reading/grammar/writing
+    ("care_books", "category", "VARCHAR(10)", "''"),  # 교재 구분 phonics/reading/grammar/writing
     ("word_lists", "is_base", "BOOLEAN", "false"),  # 기본 단어장
     ("exam_responses", "meta", "JSON", "'{}'"),  # 온라인 시험: 시작·제출 시각
     ("academies", "lt_token", "VARCHAR(16)", "NULL"),  # 레벨테스트 공용 링크

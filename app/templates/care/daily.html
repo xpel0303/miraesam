@@ -182,8 +182,8 @@
     for (const it of get(target.pick)) sel[it.b] = { u: new Set(it.u || []), p: it.p || null };
     cur = (list.find((b) => sel[b.id]) || list[0]).id;
     // 구분 탭(Reading·Grammar·Writing) → 누르면 그 구분 교재만
-    const CAT_NAMES = { reading: "Reading", grammar: "Grammar", writing: "Writing", "": "기타" };
-    const cats = ["reading", "grammar", "writing", ""].filter((c) => list.some((b) => (b.cat || "") === c));
+    const CAT_NAMES = { phonics: "Phonics", reading: "Reading", grammar: "Grammar", writing: "Writing", "": "기타" };
+    const cats = ["phonics", "reading", "grammar", "writing", ""].filter((c) => list.some((b) => (b.cat || "") === c));
     const catBox = document.getElementById("pick-cats"); catBox.innerHTML = "";
     function showCat(c) {
       catBox.querySelectorAll("button").forEach((x) => x.toggleAttribute("aria-current", x.dataset.c === c));

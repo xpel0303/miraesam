@@ -6,7 +6,7 @@
 <div class="field">
   <label>구분</label>
   {% set cur_cat = b.category if b else (new_cat or "") %}
-  <div class="seg" role="radiogroup" aria-label="교재 구분" style="max-width:640px;margin-bottom:6px;display:grid;grid-template-columns:repeat(4,1fr)">
+  <div class="seg" role="radiogroup" aria-label="교재 구분" style="max-width:760px;margin-bottom:6px;display:grid;grid-template-columns:repeat(5,1fr)">
     {% for k, n in cats %}<label><input type="radio" name="category" value="{{ k }}" {% if cur_cat == k %}checked{% endif %}> {{ n }}</label>{% endfor %}
   </div>
 </div>
