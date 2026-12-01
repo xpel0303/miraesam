@@ -96,8 +96,8 @@ def _make_unit(key, model, m: MockSet, unit: list[dict], memo_text: str, used: l
     src = "범위 어휘" if standalone else (p.get("source") or p.get("title") or f"지문 {unit[0]['p'] + 1}")
     fix, items, change = None, [], ""
     for _ in range(2):
-        prompt = (spec.standalone_prompt(unit, m.passages, used, memo_text, fix, level) if standalone
-                  else spec.unit_prompt(unit, p, memo_text, fix, level))
+        prompt = (spec.standalone_prompt(unit, m.passages, used, memo_text, fix, level, (m.options or {}).get("grammar", ""), (m.options or {}).get("note", "")) if standalone
+                  else spec.unit_prompt(unit, p, memo_text, fix, level, (m.options or {}).get("note", "")))
         raw = llm.generate(key, prompt, system=spec.SYSTEM, model=model, json_mode=True, temperature=0.6,
                            max_tokens=4000 + 2500 * len(unit), thinking="medium", timeout=240.0)
         raw = raw if isinstance(raw, dict) else {}
@@ -148,7 +148,7 @@ def _generate(ctx: JobContext, mid: int, only: int | None = None):
         ctx.step("지문을 문항 묶음에 나누는 중", 3)
         slots = copy.deepcopy(m.slots)
         try:
-            raw = llm.generate(key, spec.plan_prompt(slots, m.passages), system="JSON 객체 하나로만 답합니다.", model=model,
+            raw = llm.generate(key, spec.plan_prompt(slots, m.passages, (m.options or {}).get("note", "")), system="JSON 객체 하나로만 답합니다.", model=model,
                                json_mode=True, temperature=0.2, max_tokens=3000)
         except llm.LLMError:
             raw = None

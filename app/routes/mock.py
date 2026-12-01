@@ -12,7 +12,7 @@ from ..jobs import enqueue
 from ..library.store import remember_form
 from ..mock import spec
 from ..models import ExamPaper, Job, MockSet, School, SchoolTrend, StoredFile, Teacher
-from ..web import current_teacher, flash, render
+from ..web import merge_grammar, current_teacher, flash, render
 
 router = APIRouter(prefix="/mock")
 
@@ -63,14 +63,19 @@ def new(request: Request, template: int | None = None, teacher: Teacher = Depend
 async def create(request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
     f = await request.form()
     mode = "same" if f.get("mode") == "same" else "new"
-    titles, texts = f.getlist("p_title"), f.getlist("p_text")
+    titles, texts, grams = f.getlist("p_title"), f.getlist("p_text"), f.getlist("p_grammar")
+    common = str(f.get("common_grammar", "")).strip()[:200]
+    note = str(f.get("note", "")).strip()[:1500]
     passages = [{"title": str(titles[i]).strip()[:120] if i < len(titles) else "", "source": str(titles[i]).strip()[:120] if i < len(titles) else "",
-                 "text": " ".join(str(x).split())} for i, x in enumerate(texts) if str(x).strip()]
+                 "text": " ".join(str(x).split()), "grammar": merge_grammar(str(grams[i]) if i < len(grams) else "", common)}
+                for i, x in enumerate(texts) if str(x).strip()]
     tid = int(f.get("template_id")) if str(f.get("template_id", "")).isdigit() else 0
     tp = db.get(ExamPaper, tid) if tid else None
     same_slots = None
     if mode == "same" and tp is not None and tp.academy_id == teacher.academy_id and tp.questions:
         same_slots, passages = spec.same_passages(spec.blueprint(tp.questions), tp.questions)
+        for p in passages:
+            p["grammar"] = common
     title = str(f.get("title", "")).strip()[:120]
     rng = str(f.get("range", "")).strip()[:400]
     errors = []
@@ -86,7 +91,8 @@ async def create(request: Request, teacher: Teacher = Depends(current_teacher), 
     if not teacher.gemini_key_enc:
         errors.append("Gemini API 키가 없습니다. 설정에서 키를 먼저 넣어 주세요.")
     if errors:
-        form = {"template_id": tid, "mode": mode, "title": title, "range": rng, "passages": [{"title": t, "text": x} for t, x in zip(titles, texts)] or [{}]}
+        form = {"template_id": tid, "mode": mode, "title": title, "range": rng, "common_grammar": common, "note": note,
+                "passages": [{"title": t, "text": x, "grammar": grams[i] if i < len(grams) else ""} for i, (t, x) in enumerate(zip(titles, texts))] or [{}]}
         return render(request, "mock/new.html", {"teacher": teacher, "papers": _papers(db, teacher), "form": form, "errors": errors,
                                                  "spec": spec, "active": "mock"}, 400)
     slots = same_slots or spec.blueprint(tp.questions)
@@ -96,7 +102,7 @@ async def create(request: Request, teacher: Teacher = Depends(current_teacher), 
     if mode == "same" and not rng:
         rng = (tp.meta or {}).get("range", "") or f"{tp.title} 지문"
     m = MockSet(academy_id=teacher.academy_id, teacher_id=teacher.id, title=title, school_id=tp.school_id, template_id=tp.id,
-                options={"range": rng, "grade": tp.grade, "template_name": tp.title, "mode": mode}, passages=passages, slots=slots)
+                options={"range": rng, "grade": tp.grade, "template_name": tp.title, "mode": mode, "grammar": common, "note": note}, passages=passages, slots=slots)
     db.add(m)
     db.commit()
     _start(db, m, teacher, "mock_build", f"동형 모의고사 · {title}")

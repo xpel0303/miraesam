@@ -167,7 +167,7 @@ def _example(s: dict, cut: int = 1400) -> dict:
     return {"label": s["label"], "kind": "서술형" if s["kind"] == "sa" else "객관식", "points": s["points"], "type": s["type"], **ex}
 
 
-def plan_prompt(slots: list[dict], passages: list[dict]) -> str:
+def plan_prompt(slots: list[dict], passages: list[dict], note: str = "") -> str:
     import json
 
     us = []
@@ -184,12 +184,22 @@ def plan_prompt(slots: list[dict], passages: list[dict]) -> str:
             + ("- 모든 지문을 최소 한 번씩 쓰고, 같은 지문은 지문 묶음 수가 지문 수보다 많을 때만 두 번 씁니다.\n" if len(passages) <= len(us) else
                f"- 새 지문({len(passages)}개)이 지문 묶음({len(us)}개)보다 많습니다. 묶음마다 가장 잘 맞는 지문을 골라 서로 다른 지문을 쓰고, 단원·출처(교과서 과, 모의고사 회차)가 한쪽에 몰리지 않게 범위 전체에서 고르게 뽑습니다.\n")
             + 
-            "- 교과서 지문과 모의고사 지문이 원래 시험처럼 고르게 섞이게.\n\n"
+            "- 교과서 지문과 모의고사 지문이 원래 시험처럼 고르게 섞이게.\n"
+            + (f"- 선생님 추가 지시 (지문 고르기와 관련된 것만 따르기): {note}\n" if note else "") + "\n"
             f"지문 묶음:\n{json.dumps(us, ensure_ascii=False)}\n\n새 지문:\n{json.dumps(ps, ensure_ascii=False)}\n\n"
             '출력: {"assign": [{"unit": 묶음 번호, "passage": 지문 번호}, ...]}')
 
 
-def unit_prompt(unit: list[dict], passage: dict, memo_text: str = "", fix: list[str] | None = None, level: str = "") -> str:
+GRAMMAR_RULE = ("목표 어법: {g}\n- 어법 문항(어법상 틀린/옳은 것, 어법 고쳐 쓰기)과 서술형 영작·배열·조건 영작 문항은 이 어법을 묻도록 냅니다. "
+                "지문에 이 어법이 쓰인 문장이 있으면 그 문장을 쓰고, 없으면 지문 내용에 맞게 이 어법이 들어간 문장을 만들어 씁니다.\n"
+                "- 어법 문항의 다른 보기·밑줄도 되도록 목표 어법과 가까운 구문으로. 독해 유형 문항은 원래대로.")
+
+
+def note_lines(note: str) -> list[str]:
+    return ["선생님 추가 지시 (아래 형식 규칙과 부딪히지 않는 한 꼭 따르세요):", note, ""] if note else []
+
+
+def unit_prompt(unit: list[dict], passage: dict, memo_text: str = "", fix: list[str] | None = None, level: str = "", note: str = "") -> str:
     import json
 
     lines = []
@@ -197,6 +207,9 @@ def unit_prompt(unit: list[dict], passage: dict, memo_text: str = "", fix: list[
         lines += ["이 학교 출제 스타일 메모:", memo_text, ""]
     if passage.get("same"):
         lines += [SAME_RULE, ""]
+    if passage.get("grammar"):
+        lines += [GRAMMAR_RULE.format(g=passage["grammar"]), ""]
+    lines += note_lines(note)
     lines += [f"대상: {level or '고등학생'}",
               "아래 '원래 문항'들은 이 학교 지난 시험에서 한 지문을 같이 쓴 문항 묶음입니다. 새 지문으로 같은 형식의 문항을 같은 번호·배점으로 만들어 주세요.",
               "원래 문항:", json.dumps([_example(s) for s in unit], ensure_ascii=False, indent=1), "",
@@ -207,13 +220,16 @@ def unit_prompt(unit: list[dict], passage: dict, memo_text: str = "", fix: list[
     return "\n".join(lines)
 
 
-def standalone_prompt(batch: list[dict], passages: list[dict], used_words: list[str], memo_text: str = "", fix: list[str] | None = None, level: str = "") -> str:
+def standalone_prompt(batch: list[dict], passages: list[dict], used_words: list[str], memo_text: str = "", fix: list[str] | None = None, level: str = "", grammar: str = "", note: str = "") -> str:
     import json
 
     pool = vocab_pool(passages)
     lines = []
     if memo_text:
         lines += ["이 학교 출제 스타일 메모:", memo_text, ""]
+    if grammar:
+        lines += [GRAMMAR_RULE.format(g=grammar), ""]
+    lines += note_lines(note)
     lines += [f"대상: {level or '고등학생'}",
               "아래 '원래 문항'들은 이 학교 지난 시험의 지문 없는 문항(어휘·문장 단위)입니다. 새 시험 범위의 어휘·문장으로 같은 형식의 문항을 같은 번호·배점으로 만들어 주세요.",
               "- 정답 어휘는 새 범위 지문에 나온 단어로. 원래 문항의 오답 방식(같은 어원·접두사, 철자 비슷한 말, 다의어 등)을 그대로 따릅니다.",
@@ -223,8 +239,9 @@ def standalone_prompt(batch: list[dict], passages: list[dict], used_words: list[
               "원래 문항:", json.dumps([_example(s, 600) for s in batch], ensure_ascii=False, indent=1), "",
               "새 범위 어휘 후보 (지문에서 뽑음):", ", ".join(pool), "",
               "새 범위 지문 (예문을 가져올 곳):"]
-    for i, p in enumerate(passages):
-        lines.append(f"[{i + 1}] {p.get('source') or p.get('title') or ''}: {p['text'][:1500]}")
+    show = passages if len(passages) <= 20 else [passages[k * len(passages) // 20] for k in range(20)]  # 지문이 많으면 범위에서 고르게 20개만
+    for i, p in enumerate(show):
+        lines.append(f"[{i + 1}] {p.get('source') or p.get('title') or ''}: {p['text'][:1500 if len(show) <= 10 else 900]}")
     lines += ["", "출력: {\"items\": [문항마다 아래 형식]}", ITEM_FORMAT]
     if fix:
         lines += ["", "직전 답의 문제점 (고쳐서 다시):", *[f"- {x}" for x in fix]]

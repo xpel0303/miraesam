@@ -28,6 +28,10 @@
     </div>
     <div class="field"><label for="range">시험 범위 <span class="hint">시험지 맨 위에 그대로 들어가요</span></label>
       <input type="text" id="range" name="range" value="{{ form.range or '' }}" placeholder="예: 비상(홍) 1과·4과, 2025 고1 9월 33~36번, 2026 고1 9월 21·30·33·34·36·38번"></div>
+    <div class="field"><label for="common_grammar">목표 어법 <span class="hint">선택 · 어법 문항과 서술형(영작·배열·고쳐 쓰기)을 이 문법으로 내요 · 모든 지문에 적용 · 여러 개면 / 로 구분</span></label>
+      <input type="text" id="common_grammar" name="common_grammar" value="{{ form.common_grammar or '' }}" placeholder="예: 관계대명사 what / 분사구문 / 가정법 과거"></div>
+    <div class="field"><label for="note">추가 지시사항 <span class="hint">선택 · 모든 문항을 만들 때 AI에게 같이 전해요</span></label>
+      <textarea id="note" name="note" rows="3" placeholder="예) 빈칸 문항은 보기를 영어 구로만. 서술형은 15단어 이상 문장으로. 외부 지문은 모의고사 33~36번 위주로 써 줘.">{{ form.note or '' }}</textarea></div>
   </section>
 
   <div id="new-only">
@@ -37,6 +41,7 @@
       <div class="panel-head"><h2>지문 <span data-num>{{ loop.index }}</span></h2><button class="linklike small" type="button" data-remove>이 지문 빼기</button></div>
       <div class="field"><label>출처 <span class="hint">정답지에 출처로 들어가요 (예: 교과서 1과 Discover Yourself / 2026 고1 9월 33번)</span></label><input type="text" name="p_title" value="{{ r.title or '' }}"></div>
       <div class="field"><label>영어 지문</label><textarea name="p_text" rows="7">{{ r.text or '' }}</textarea></div>
+      <div class="field"><label>이 지문 목표 어법 <span class="hint">선택 · 위 '목표 어법'과 함께 써요</span></label><input type="text" name="p_grammar" value="{{ r.grammar or '' }}" placeholder="예: 분사구문"></div>
     </section>
     {% endfor %}
   </div>
