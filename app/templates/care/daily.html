@@ -90,12 +90,17 @@
   <div style="padding:18px 20px">
     <h2 style="margin:0 0 4px;font-size:1.1rem" id="pick-title">교재에서 진도 고르기</h2>
     <p class="small muted" style="margin:0 0 10px" id="pick-help">오늘 나간 단원을 누르세요. ✓는 이미 나간 단원, <b>다음</b>은 이어서 나갈 단원이에요.</p>
+    <div class="cat-row" id="pick-cats"></div>
     <div class="care-chips" id="pick-books"></div>
     <div id="pick-body" style="max-height:50vh;overflow:auto"></div>
     <div class="actions" style="margin-top:14px"><button type="button" class="btn" id="pick-ok">넣기</button><button type="button" class="btn ghost" id="pick-cancel">취소</button></div>
   </div>
 </dialog>
 <style>
+.cat-row { display:flex; gap:6px; margin:0 0 8px; }
+.cat-row:empty { display:none; }
+.cat-row button { font:inherit; font-weight:800; font-size:.85rem; padding:6px 14px; border-radius:999px; border:2px solid var(--line); background:#fff; cursor:pointer; color:var(--ink-2); }
+.cat-row button[aria-current] { background:var(--brand); border-color:var(--brand); color:#fff; }
 .pi-chips { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0; }
 .pi-chips span { font-size:.8rem; padding:2px 4px 2px 10px; border-radius:999px; background:var(--fill); border:1.5px solid var(--line); }
 .pi-chips button { border:0; background:none; cursor:pointer; color:var(--ink-3); padding:0 4px; font:inherit; }
@@ -175,10 +180,23 @@
     if (!list.length) { alert("이 학생에게 연결된 교재가 없어요. 교재 화면에서 반이나 학생에게 연결해 주세요."); return; }
     sel = {};
     for (const it of get(target.pick)) sel[it.b] = { u: new Set(it.u || []), p: it.p || null };
-    const tabs = document.getElementById("pick-books"); tabs.innerHTML = "";
-    list.forEach((b) => { const a = document.createElement("a"); a.href = "#"; a.dataset.id = b.id; a.textContent = b.title + (b.class ? "" : " (개인)");
-      a.onclick = (e) => { e.preventDefault(); cur = b.id; draw(); }; tabs.append(a); });
     cur = (list.find((b) => sel[b.id]) || list[0]).id;
+    // 구분 탭(Reading·Grammar·Writing) → 누르면 그 구분 교재만
+    const CAT_NAMES = { reading: "Reading", grammar: "Grammar", writing: "Writing", "": "기타" };
+    const cats = ["reading", "grammar", "writing", ""].filter((c) => list.some((b) => (b.cat || "") === c));
+    const catBox = document.getElementById("pick-cats"); catBox.innerHTML = "";
+    function showCat(c) {
+      catBox.querySelectorAll("button").forEach((x) => x.toggleAttribute("aria-current", x.dataset.c === c));
+      const tabs = document.getElementById("pick-books"); tabs.innerHTML = "";
+      const sub = cats.length > 1 ? list.filter((b) => (b.cat || "") === c) : list;
+      sub.forEach((b) => { const a = document.createElement("a"); a.href = "#"; a.dataset.id = b.id; a.textContent = b.title + (b.class ? "" : " (개인)") + (sel[b.id] && (sel[b.id].u.size || sel[b.id].p) ? " ✓" : "");
+        a.onclick = (e) => { e.preventDefault(); cur = b.id; draw(); }; tabs.append(a); });
+      if (!sub.some((b) => b.id === cur)) { cur = sub[0].id; }
+      draw();
+    }
+    if (cats.length > 1) cats.forEach((c) => { const bt = document.createElement("button"); bt.type = "button"; bt.dataset.c = c; bt.textContent = CAT_NAMES[c];
+      bt.onclick = () => showCat(c); catBox.append(bt); });
+    showCat((byId[cur].cat || ""));
     document.getElementById("pick-title").textContent = target.hw ? (target.who ? "이 학생 숙제 고르기" : "숙제로 낼 단원 고르기") : (target.who ? "이 학생 진도 고르기" : "반 진도 고르기");
     document.getElementById("pick-help").innerHTML = target.hw ? "숙제로 낼 단원(또는 쪽)을 누르세요. ✓는 이미 나간 단원, <b>다음</b>은 이어서 나갈 단원이에요." : "오늘 나간 단원을 누르세요. ✓는 이미 나간 단원, <b>다음</b>은 이어서 나갈 단원이에요.";
     draw(); dlg.showModal();

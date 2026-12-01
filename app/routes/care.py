@@ -77,7 +77,7 @@ def daily(request: Request, class_id: str = "", day: str = "", db: Session = Dep
                                                                           CareClassDay.day < (first + timedelta(days=32)).replace(day=1)))}
     books, personal = care.books_for_class(db, aid, cls.id, [s.id for s in students])
     cov = care.covered(db, cls.id, [b.id for b in books])
-    book_js = [{"id": b.id, "title": b.title, "mode": b.mode, "units": b.units or [], "color": b.color, "pages": b.total_pages,
+    book_js = [{"id": b.id, "title": b.title, "cat": b.category or "", "mode": b.mode, "units": b.units or [], "color": b.color, "pages": b.total_pages,
                 "done": cov[b.id]["u"], "last_page": cov[b.id]["p"],
                 "personal": [sid for sid, bids in personal.items() if b.id in bids]} for b in books]
     class_book_ids = {u for (u,) in db.execute(select(CareBookUse.book_id).where(CareBookUse.class_id == cls.id, CareBookUse.done.is_(False)))}

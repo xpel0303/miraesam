@@ -19,6 +19,7 @@ from ..web import current_teacher, flash, render
 
 router = APIRouter()
 
+CATS = [("reading", "Reading"), ("grammar", "Grammar"), ("writing", "Writing"), ("", "기타")]
 COLORS = ["#7FB3E6", "#F2A7A0", "#9ED8B4", "#F6D57A", "#C3A8E8", "#F5B97F", "#8FD3D8", "#D9D9D9"]
 MAX_PHOTO = 20 * 1024 * 1024
 
@@ -70,15 +71,19 @@ def _cover(data: bytes) -> bytes | None:
 
 
 @router.get("/care/books")
-def books(request: Request, done: str = "", db: Session = Depends(get_db), teacher: Teacher = Depends(current_teacher)):
+def books(request: Request, done: str = "", cat: str | None = None, db: Session = Depends(get_db), teacher: Teacher = Depends(current_teacher)):
     aid = teacher.academy_id
-    items = list(db.execute(select(CareBook).where(CareBook.academy_id == aid, CareBook.active.is_(not done)).order_by(CareBook.title)).scalars())
+    all_items = list(db.execute(select(CareBook).where(CareBook.academy_id == aid, CareBook.active.is_(not done)).order_by(CareBook.title)).scalars())
+    counts = {k: sum(1 for b in all_items if (b.category or "") == k) for k, _ in CATS}
+    cat = cat if cat in dict(CATS) else None
+    items = [b for b in all_items if cat is None or (b.category or "") == cat]
     uses: dict[int, list[CareBookUse]] = {}
     for u in db.execute(select(CareBookUse).options(selectinload(CareBookUse.class_group), selectinload(CareBookUse.student))
                         .where(CareBookUse.academy_id == aid)).scalars():
         uses.setdefault(u.book_id, []).append(u)
     return render(request, "care/books.html", {"teacher": teacher, "active": "care", "tab": "books", "items": items, "uses": uses,
-                                               "done": bool(done), "colors": COLORS, "classes": _classes(db, aid)})
+                                               "done": bool(done), "colors": COLORS, "classes": _classes(db, aid),
+                                               "cats": CATS, "cat": cat, "counts": counts, "total": len(all_items)})
 
 
 async def _book_form(request: Request, b: CareBook):
@@ -89,6 +94,7 @@ async def _book_form(request: Request, b: CareBook):
     b.mode = "page" if g("mode") == "page" else "unit"
     b.units = _units(g("units"))
     b.total_pages = int(g("total_pages")) if g("total_pages").isdigit() else None
+    b.category = g("category") if g("category") in dict(CATS) else ""
     b.color = g("color") if g("color").startswith("#") and len(g("color")) <= 9 else b.color or COLORS[0]
     b.note = g("note")
     b.show = bool(form.get("show"))
@@ -129,7 +135,7 @@ def book_page(bid: int, request: Request, db: Session = Depends(get_db), teacher
         if u.class_id:
             cov[u.id] = care.covered(db, u.class_id, [b.id])[b.id]
     return render(request, "care/book.html", {"teacher": teacher, "active": "care", "tab": "books", "b": b, "uses": uses, "cov": cov,
-                                              "colors": COLORS, "classes": _classes(db, aid), "students": _students(db, aid)})
+                                              "colors": COLORS, "classes": _classes(db, aid), "students": _students(db, aid), "cats": CATS})
 
 
 @router.post("/care/books/{bid}")

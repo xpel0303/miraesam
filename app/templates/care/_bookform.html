@@ -4,6 +4,13 @@
   <div class="field"><label for="b-pub">출판사 <span class="hint" style="display:inline">선택</span></label><input type="text" id="b-pub" name="publisher" maxlength="60" value="{{ b.publisher if b else '' }}" placeholder="예: EBS"></div>
 </div>
 <div class="field">
+  <label>구분</label>
+  {% set cur_cat = b.category if b else (new_cat or "") %}
+  <div class="seg" role="radiogroup" aria-label="교재 구분" style="max-width:640px;margin-bottom:6px;display:grid;grid-template-columns:repeat(4,1fr)">
+    {% for k, n in cats %}<label><input type="radio" name="category" value="{{ k }}" {% if cur_cat == k %}checked{% endif %}> {{ n }}</label>{% endfor %}
+  </div>
+</div>
+<div class="field">
   <label>진도 넣는 방식</label>
   <div class="seg" role="radiogroup" aria-label="진도 넣는 방식" style="max-width:420px;margin-bottom:6px">
     <label><input type="radio" name="mode" value="unit" {% if not b or b.mode != 'page' %}checked{% endif %}> 목차(단원)로</label>

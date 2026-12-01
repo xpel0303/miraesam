@@ -890,6 +890,7 @@ class CareBook(Base):
     units: Mapped[list] = mapped_column(JSON, default=list)  # ["1강 Gateway", "2강 ...", ...]
     total_pages: Mapped[int | None] = mapped_column(Integer, nullable=True)
     color: Mapped[str] = mapped_column(String(9), default="#7FB3E6")
+    category: Mapped[str] = mapped_column(String(10), default="")  # reading / grammar / writing / '' (기타)
     note: Mapped[str] = mapped_column(Text, default="")  # 리포트에 같이 보이는 설명
     show: Mapped[bool] = mapped_column(Boolean, default=True)  # 학부모 화면·리포트에 보이기
     has_cover: Mapped[bool] = mapped_column(Boolean, default=False)
