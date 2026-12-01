@@ -17,7 +17,7 @@ from markupsafe import Markup
 
 CIRCLED = "①②③④⑤"
 MIN_PASSAGE_WORDS = 40
-MAX_PASSAGES = 30
+MAX_PASSAGES = 100  # 원장님 요청(12/1): 시험 범위 지문을 다 넣고 그중에서 고르게
 STANDALONE_BATCH = 6
 
 
@@ -101,11 +101,16 @@ def units(slots: list[dict]) -> list[list[dict]]:
 
 
 def default_plan(slots: list[dict], n_passages: int) -> None:
-    """넣은 순서대로 지문 묶음에 지문을 하나씩 (모자라면 처음부터 다시)."""
+    """넣은 순서대로 지문 묶음에 지문을 하나씩 (모자라면 처음부터 다시, 남으면 범위 전체에서 고르게 건너뛰며)."""
     pu = [u for u in units(slots) if u[0]["needs_passage"]]
     for i, u in enumerate(pu):
         for s in u:
-            s["p"] = i % n_passages if n_passages else None
+            if not n_passages:
+                s["p"] = None
+            elif n_passages > len(pu):
+                s["p"] = i * n_passages // len(pu)
+            else:
+                s["p"] = i % n_passages
 
 
 def apply_plan(slots: list[dict], raw, n_passages: int) -> bool:
@@ -172,11 +177,13 @@ def plan_prompt(slots: list[dict], passages: list[dict]) -> str:
         us.append({"unit": u[0]["unit"], "labels": [s["label"] for s in u], "types": [s["type"] for s in u],
                    "stems": [s["stem"][:60] for s in u], "original_words": max(s["passage_words"] for s in u)})
     ps = [{"passage": i, "source": p.get("source") or p.get("title") or "", "words": words(p["text"]),
-           "start": " ".join(p["text"].split()[:30])} for i, p in enumerate(passages)]
+           "start": " ".join(p["text"].split()[:30 if len(passages) <= 40 else 18])} for i, p in enumerate(passages)]
     return ("학교 시험 설계도의 '지문 묶음'마다 새 시험 범위 지문을 하나씩 정해 주세요.\n"
             "- 유형에 어울리는 지문으로 (심경·일화는 이야기 글, 순서·삽입·무관한 문장은 문장이 많은 논리적인 글, 서술형 영작은 쓸 만한 구문이 있는 글).\n"
             "- 원래 지문 길이(original_words)와 비슷한 지문이면 더 좋습니다.\n"
-            "- 모든 지문을 최소 한 번씩 쓰고, 같은 지문은 지문 묶음 수가 지문 수보다 많을 때만 두 번 씁니다.\n"
+            + ("- 모든 지문을 최소 한 번씩 쓰고, 같은 지문은 지문 묶음 수가 지문 수보다 많을 때만 두 번 씁니다.\n" if len(passages) <= len(us) else
+               f"- 새 지문({len(passages)}개)이 지문 묶음({len(us)}개)보다 많습니다. 묶음마다 가장 잘 맞는 지문을 골라 서로 다른 지문을 쓰고, 단원·출처(교과서 과, 모의고사 회차)가 한쪽에 몰리지 않게 범위 전체에서 고르게 뽑습니다.\n")
+            + 
             "- 교과서 지문과 모의고사 지문이 원래 시험처럼 고르게 섞이게.\n\n"
             f"지문 묶음:\n{json.dumps(us, ensure_ascii=False)}\n\n새 지문:\n{json.dumps(ps, ensure_ascii=False)}\n\n"
             '출력: {"assign": [{"unit": 묶음 번호, "passage": 지문 번호}, ...]}')
