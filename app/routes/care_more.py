@@ -150,6 +150,17 @@ def book_active(bid: int, request: Request, db: Session = Depends(get_db), teach
     return RedirectResponse("/care/books", status_code=303)
 
 
+@router.post("/care/books/{bid}/delete")
+def book_delete(bid: int, request: Request, db: Session = Depends(get_db), teacher: Teacher = Depends(current_teacher)):
+    b = _own(db, CareBook, bid, teacher.academy_id)
+    title = b.title
+    db.execute(delete(CareBookUse).where(CareBookUse.book_id == b.id))
+    db.delete(b)
+    db.commit()
+    flash(request, f"'{title}' 교재를 지웠어요.")
+    return RedirectResponse("/care/books", status_code=303)
+
+
 @router.post("/care/books/{bid}/use")
 def book_use(bid: int, request: Request, target: str = Form(""), db: Session = Depends(get_db), teacher: Teacher = Depends(current_teacher)):
     aid = teacher.academy_id

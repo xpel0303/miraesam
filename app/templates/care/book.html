@@ -41,5 +41,8 @@
   <p class="small muted" style="margin:12px 0 0">목차 순서를 바꾸거나 중간에 단원을 끼워 넣으면 이미 넣은 진도의 단원 이름이 바뀔 수 있어요. 새 단원은 되도록 맨 끝에 붙여 주세요.</p>
 </section>
 
-<form method="post" action="/care/books/{{ b.id }}/active"><button class="btn ghost small" type="submit">{{ '쓰는 교재로 되돌리기' if not b.active else '보관함으로 옮기기 (다 끝낸 교재)' }}</button></form>
+<div class="actions" style="gap:8px">
+  <form method="post" action="/care/books/{{ b.id }}/active"><button class="btn ghost small" type="submit">{{ '쓰는 교재로 되돌리기' if not b.active else '보관함으로 옮기기 (다 끝낸 교재)' }}</button></form>
+  <form method="post" action="/care/books/{{ b.id }}/delete" onsubmit="return confirm('\'{{ b.title|e }}\' 교재를 지울까요?\n반·학생 연결도 같이 없어지고, 매일 기록에 넣었던 이 교재 진도도 더 이상 보이지 않아요. 되돌릴 수 없어요.\n\n다 끝낸 교재라면 \'보관함으로 옮기기\'를 쓰면 기록이 남아요.')"><button class="btn danger small" type="submit">교재 지우기</button></form>
+</div>
 {% endblock %}
