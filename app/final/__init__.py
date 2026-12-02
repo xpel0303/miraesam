@@ -55,7 +55,7 @@ def prompt(text: str, level: str = "") -> str:
  "vocab": [{{"word": "본문에 나온 형태 그대로의 핵심 어휘", "meaning": "본문 뜻(짧게)"}}],   // 12개. 쉬운 단어 말고 시험에 나올 단어
  "ox": [{{"ko": "본문 내용에 대한 한국어 진술", "answer": "O 또는 X", "why": "X면 맞는 내용 한 줄"}}],   // 5개, O와 X 섞어서
  "topic": {{"choices": ["영어 선택지 5개"], "answer": 1}},   // 정답 하나, 나머지는 그럴듯한 오답
- "blanks": [{{"n": 1, "answer": "그 문장에 실제로 있는 한 단어"}}],   // 9개, 서로 다른 문장. 구동사 부사·연어·핵심 동사 위주
+ "blanks": [{{"n": 1, "answer": "그 문장에 실제로 있는 한 단어", "ko": "그 단어의 이 문장 속 한국어 뜻 (짧게, 예: 포기하다)"}}],   // 9개, 서로 다른 문장. 구동사 부사·연어·핵심 동사 위주
  "fix": [{{"n": 2, "wrong": "그 문장에서 어법 한 곳만 틀리게 바꾼 문장(전체)", "error": "틀린 부분", "fix": "바른 형태", "why": "이유 한 줄"}}],   // 3개, 내신 단골 어법
  "arrange": [{{"n": 4, "ko": "그 문장(또는 그 일부 절)의 해석", "chunks": ["바른 순서의 덩어리 4~5개 — 이어 붙이면 영어 정답 문장"]}}],   // 2개
  "compose": {{"n": 9, "ko": "영작할 우리말", "conditions": ["조건 3개 (사용할 구문, 단어 수 등)"], "answer": "모범 답", "grading": "부분 점수 채점 기준 한 줄"}},
@@ -123,7 +123,11 @@ def clean(raw, text: str, seed: int = 0) -> dict:
             continue
         used.add(k)
         before, _, after = _blank(ss[k - 1], w).partition("\x00")
-        blanks.append({"n": k, "answer": w, "before": before, "after": after})
+        ko = " ".join(str(b.get("ko") or "").split())[:24]
+        if not ko:  # 뜻이 없으면 단어 칸에서
+            ko = next((v["meaning"] for v in out.get("vocab") or [] if _norm(v.get("word", "")) == _norm(w)), "")
+        blanks.append({"n": k, "answer": w, "before": before, "after": after, "ko": ko,
+                       "tr": out["translations"][k - 1] if k - 1 < len(out.get("translations") or []) else ""})
     out["blanks"] = sorted(blanks[:7], key=lambda x: x["n"])
 
     # 4 문장 구조

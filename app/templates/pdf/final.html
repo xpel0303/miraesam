@@ -57,6 +57,7 @@ table.w td.e { width: 42%; }
 .sum div { flex: 1; text-align: center; padding: 3pt; border-right: 0.6pt solid #ccd; font-size: 8pt; }
 .sum div:last-child { border-right: 0; }
 .sum b { display: block; font-size: 9pt; color: #1B2A5C; }
+.kh { color:#5a6275; font-size:.86em; margin-left:2px; }
 </style></head><body>
 {% set CIR = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳" %}
 {% macro logo() %}{% if academy and academy.logo %}<img src="{{ academy.logo }}" alt="">{% else %}<img src="static/logo-word.png" alt="미래샘 영어연구소">{% endif %}{% endmacro %}
@@ -91,8 +92,10 @@ table.w td.e { width: 42%; }
 
 {% if "phrase" in it.pts and d.blanks %}
 {{ stage("phrase", it, d.blanks|length) }}
-<div class="q fill"><p class="dir" style="text-indent:0;padding-left:0">본문 문장을 떠올려 빈칸을 채우세요. (첫 글자 힌트, 한 칸에 한 단어)</p>
-  {% for b in d.blanks %}{% set ns.q = ns.q + 1 %}<p>{{ ns.q }}. {{ b.before }}<span class="bl">{{ b.answer[0]|lower }}</span>{{ b.after }}</p>{% endfor %}</div>
+<div class="q fill"><p class="dir" style="text-indent:0;padding-left:0">본문 문장을 떠올려 빈칸을 채우세요. (첫 글자 힌트, 괄호 안은 우리말 뜻, 한 칸에 한 단어)</p>
+  {% for b in d.blanks %}{% set ns.q = ns.q + 1 %}{% set tr = b.tr or (d.translations[b.n - 1] if d.translations and b.n <= d.translations|length else "") %}
+  <p>{{ ns.q }}. {{ b.before }}<span class="bl">{{ b.answer[0]|lower }}</span>{% if b.ko %}<span class="kh">({{ b.ko }})</span>{% endif %}{{ b.after }}
+    {% if not b.ko and tr %}<br><span class="kh">→ {{ tr }}</span>{% endif %}</p>{% endfor %}</div>
 {% endif %}
 
 {% if "struct" in it.pts and it.pts.struct %}

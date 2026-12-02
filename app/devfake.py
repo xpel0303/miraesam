@@ -441,7 +441,7 @@ def _final(prompt: str) -> dict:
     blanks = []
     for i, t in enumerate(ss, 1):
         w = max(re.findall(r"[A-Za-z]{4,}", t) or ["the"], key=len)
-        blanks.append({"n": i, "answer": w})
+        blanks.append({"n": i, "answer": w, "ko": "[가짜] 뜻"})
     fix = []
     for i, t in enumerate(ss[1:], 2):
         m = re.search(r"\b(is|are|was|were|has|have)\b", t)
