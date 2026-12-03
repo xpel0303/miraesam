@@ -16,6 +16,30 @@ import httpx
 from .config import DEFAULT_GEMINI_MODEL
 
 API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+GOOGLE = "https://generativelanguage.googleapis.com"
+# Google 이 싱가포르 Render 서버 주소를 '지원 안 되는 지역'으로 막을 때가 있어서(12/3),
+# 그때는 미국(오리건) 중계 서버(relay/)를 거쳐 보냄. 막힌 걸 한 번 보면 6시간 동안 중계로.
+RELAY = os.getenv("GEMINI_RELAY", "https://miraesam-gemini.onrender.com")
+_relay_until = 0.0
+
+
+def _blocked(resp) -> bool:
+    return resp.status_code in (400, 403, 412) and "location is not supported" in resp.text
+
+
+def _post(url: str, payload: dict, api_key: str, timeout: float):
+    """Gemini 로 보내기 — 지역 막힘이면 미국 중계 서버로 다시."""
+    global _relay_until
+    if time.time() < _relay_until and RELAY:
+        try:
+            return httpx.post(url.replace(GOOGLE, RELAY), json=payload, headers={"x-goog-api-key": api_key}, timeout=timeout + 60)
+        except httpx.HTTPError:
+            _relay_until = 0.0  # 중계 서버가 안 되면 바로 보내 봄
+    resp = httpx.post(url, json=payload, headers={"x-goog-api-key": api_key}, timeout=timeout)
+    if _blocked(resp) and RELAY:
+        _relay_until = time.time() + 6 * 3600
+        resp = httpx.post(url.replace(GOOGLE, RELAY), json=payload, headers={"x-goog-api-key": api_key}, timeout=timeout + 60)
+    return resp
 
 
 class LLMError(Exception):
@@ -95,7 +119,7 @@ def generate(
     last_empty = False
     for attempt in range(retries):
         try:
-            resp = httpx.post(url, json=payload, headers={"x-goog-api-key": api_key}, timeout=timeout)
+            resp = _post(url, payload, api_key, timeout)
         except httpx.HTTPError as e:
             last_error = f"Gemini 서버에 연결하지 못했습니다 ({type(e).__name__})."
             time.sleep(2 * (attempt + 1))
@@ -134,6 +158,8 @@ def generate(
             last_error = f"Gemini 서버 오류({resp.status_code})입니다. 잠시 뒤 다시 시도해 주세요."
             time.sleep(4 * (attempt + 1))
             continue
+        if "location is not supported" in detail:
+            raise LLMError("Google 이 지금 서버 위치에서의 Gemini 사용을 막았어요 (미국 중계 서버도 실패). 잠시 뒤 다시 시도해 주세요.")
         raise LLMError(f"Gemini 호출 실패 ({resp.status_code}): {detail[:200]}")
 
     raise (EmptyAnswer if last_empty else LLMError)(last_error)
@@ -161,7 +187,7 @@ def generate_image(api_key: str | None, prompt: str, *, aspect: str = "16:9", ti
     for model in models:
         for attempt in range(3):
             try:
-                resp = httpx.post(API.format(model=model), json=payload, headers={"x-goog-api-key": api_key}, timeout=timeout)
+                resp = _post(API.format(model=model), payload, api_key, timeout)
             except httpx.HTTPError as e:
                 last_error = f"Gemini 서버에 연결하지 못했습니다 ({type(e).__name__})."
                 time.sleep(3 * (attempt + 1))

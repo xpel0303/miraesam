@@ -20,6 +20,7 @@
 - FastAPI + Jinja2 + SQLAlchemy(Postgres), PDF는 WeasyPrint(별도 프로세스, `app/pdf.py`), 워드는 `app/docx_builders.py`.
 - 오래 걸리는 일은 작업 대기열: `app/jobs.py` (`@job_handler("이름")`, `enqueue(...)`, `ctx.step(글, 진행률)`, `ctx.gemini()`), 처리기는 `app/handlers/*.py`.
 - AI: Gemini, `app/llm.py` `generate(key, prompt, system=, model=, json_mode=True)`. 선생님별 키.
+- **Gemini 중계 서버** (`relay/`, Render 무료 웹 서비스 `miraesam-gemini`, 오리건): Google 이 싱가포르 서버를 'User location is not supported'로 막아서(12/3) 만듦. `llm._post` 가 막힘을 보면 6시간 동안 `RELAY`(https://miraesam-gemini.onrender.com)로 보냄. 중계는 generativelanguage.googleapis.com 으로만 넘기고 키는 저장 안 함. Root Directory `relay`, 시작 `uvicorn app:app --host 0.0.0.0 --port $PORT`.
 - 새 컬럼은 `app/db.py` 의 `ADDED_COLUMNS` 에 추가(시작할 때 자동 ALTER). 새 테이블은 `create_all`.
 - 메뉴/기능 목록: `app/features.py`. 라우트: `app/routes/*.py`, 화면: `app/templates/<기능>/`, PDF: `app/templates/pdf/`.
 
