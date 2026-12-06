@@ -1,6 +1,6 @@
 """학습관리 공통: 날짜, 반 기록 + 학생 기록 합치기, 알림 문구."""
 import secrets
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -298,3 +298,80 @@ def month_range(ym: str | None = None) -> tuple[date, date]:
     except ValueError:
         y, m = t.year, t.month
     return date(y, m, 1), date(y, m, monthrange(y, m)[1])
+
+
+# ── 학부모 알림: 매일 / 주 1회 모아서 ─────────────────────────────────────────
+
+
+def send_opts(cls) -> dict:
+    o = dict(cls.care_opts or {})
+    o["mode"] = "weekly" if o.get("mode") == "weekly" else "daily"
+    o["dow"] = int(o.get("dow", 4)) % 7  # 0=월 … 4=금
+    o["hour"] = max(0, min(23, int(o.get("hour", 18))))
+    return o
+
+
+def weekly_due(o: dict, now_: datetime | None = None) -> datetime:
+    """가장 최근의 '보내는 요일·시각' (지금보다 앞)."""
+    t = now_ or datetime.now(KST)
+    d = t.date() - timedelta(days=(t.weekday() - o["dow"]) % 7)
+    due = datetime.combine(d, datetime.min.time(), KST).replace(hour=o["hour"])
+    return due if due <= t else due - timedelta(days=7)
+
+
+def week_text(name: str, ms: list[dict], start: date, end: date) -> tuple[str, str]:
+    """일주일치 기록 → 알림 제목·본문."""
+    ms = sorted(ms, key=lambda m: m["day"])
+    parts = []
+    att = [m for m in ms if m["attend"]]
+    if att:
+        parts.append(f"출석 {sum(1 for m in att if m['attend'] != '결')}/{len(att)}")
+    hw = [m for m in ms if m["hw"]]
+    if hw:
+        parts.append(f"숙제 완료 {sum(1 for m in hw if m['hw'] == 'O')}/{len(hw)}")
+    sc = [m["pct"] for m in ms if m["pct"] is not None]
+    if sc:
+        parts.append(f"시험 평균 {round(sum(sc) / len(sc))}점")
+    body = " · ".join(parts)
+    prog = next((m["progress"] for m in reversed(ms) if m["progress"]), "")
+    if prog:
+        body += ("\n" if body else "") + f"진도: {prog}"
+    com = [f"{m['label']} {m['comment']}" for m in ms if m["comment"]]
+    if com:
+        body += ("\n" if body else "") + " / ".join(com)
+    rng = f"{start.month}/{start.day}~{end.month}/{end.day}"
+    return f"{name} · 이번 주 수업 기록 ({rng})", (body or f"이번 주 수업 기록 {len(ms)}일치가 올라왔어요.")[:240]
+
+
+def weekly_catch_up() -> int:
+    """'주 1회 모아서' 반: 보내는 시각이 지났는데 아직 안 보냈으면 그 주 기록을 학생마다 한 번에."""
+    from . import push
+    from .db import session_scope
+    from .models import ClassGroup
+    sent = 0
+    with session_scope() as db:
+        for cls in db.execute(select(ClassGroup).where(ClassGroup.active.is_(True))).scalars():
+            o = send_opts(cls)
+            if o["mode"] != "weekly":
+                continue
+            due = weekly_due(o)
+            last = o.get("last")
+            if last and datetime.fromisoformat(last) >= due:
+                continue
+            o["last"] = due.isoformat()
+            cls.care_opts = o
+            end = due.date() if o["hour"] >= 12 else due.date() - timedelta(days=1)
+            start = end - timedelta(days=6)
+            studs = list(db.execute(select(Student).where(Student.class_id == cls.id, Student.active.is_(True))).scalars())
+            msgs = []
+            for s in studs:
+                ms = [m for m in records_for(db, s.id, since=start, until=end, limit=14)]
+                if not ms:
+                    continue
+                title, body = week_text(s.name, ms, start, end)
+                msgs.append({"student_id": s.id, "title": title, "body": body, "url": f"/p/{ensure_token(db, s)}"})
+            db.commit()
+            if msgs:
+                push.deliver_later(cls.academy_id, msgs, "record")
+                sent += len(msgs)
+    return sent

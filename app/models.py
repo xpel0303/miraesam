@@ -91,6 +91,7 @@ class ClassGroup(Base):
     teacher_id: Mapped[int | None] = mapped_column(ForeignKey("teachers.id"), nullable=True)
     schedule: Mapped[str | None] = mapped_column(String(100), nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    care_opts: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # 학부모 알림: {"mode": "daily"|"weekly", "dow": 0~6, "hour": 0~23, "last": iso}
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
     teacher: Mapped[Teacher | None] = relationship()

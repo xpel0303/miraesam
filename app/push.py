@@ -168,6 +168,11 @@ def _reminder_loop(stop: threading.Event):
             catch_up()
         except Exception:  # noqa: BLE001
             log.exception("homework plans")
+        try:  # 학습관리 '주 1회 모아서' 학부모 알림
+            from .care import weekly_catch_up
+            weekly_catch_up()
+        except Exception:  # noqa: BLE001
+            log.exception("care weekly")
         try:
             t = datetime.now(KST)
             if not 17 <= t.hour < 22:

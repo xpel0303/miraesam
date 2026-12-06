@@ -79,11 +79,28 @@
     </tbody>
   </table></div>
   <div class="care-sticky">
+    {% if sopt.mode == "weekly" %}
+    <button class="btn" type="submit">저장 <small style="opacity:.85">({{ WEEK[sopt.dow] }}요일 {{ sopt.hour }}시에 한 주치 알림)</small></button>
+    <button class="btn ghost" type="submit" name="notify" value="1">이 날 것만 지금 보내기</button>
+    {% else %}
     <button class="btn ghost" type="submit">저장</button>
     <button class="btn" type="submit" name="notify" value="1">저장하고 학부모 알림 보내기</button>
+    {% endif %}
     {% if cd and cd.notified_at %}<span class="small muted">이 날 알림 보냄: {{ cd.notified_at|kst }}</span>{% endif %}
   </div>
 </form>
+<form method="post" action="/care/send-opts" class="panel send-opts">
+  <input type="hidden" name="class_id" value="{{ cls.id }}"><input type="hidden" name="day" value="{{ day.isoformat() }}">
+  <b>📮 {{ cls.name }} 학부모 알림 보내는 방법</b>
+  <label><input type="radio" name="mode" value="daily" {% if sopt.mode == "daily" %}checked{% endif %}> 매일 — 저장하고 보내기를 누를 때 바로</label>
+  <label><input type="radio" name="mode" value="weekly" {% if sopt.mode == "weekly" %}checked{% endif %}> 모아서 주 1회 —
+    매주 <select name="dow">{% for w in WEEK %}<option value="{{ loop.index0 }}" {% if loop.index0 == sopt.dow %}selected{% endif %}>{{ w }}</option>{% endfor %}</select>요일
+    <select name="hour">{% for h in range(7, 24) %}<option value="{{ h }}" {% if h == sopt.hour %}selected{% endif %}>{{ h }}시</option>{% endfor %}</select>에 그 주(7일) 기록을 한 번에</label>
+  <button class="btn ghost small" type="submit">이 반에 적용</button>
+  <p class="small muted" style="margin:4px 0 0">주 1회로 하면 매일은 '저장'만 누르세요. 학부모에게는 출석·숙제 완료·시험 평균·진도·코멘트를 묶은 알림 하나가 가고, 누르면 날짜별 기록이 다 보여요.</p>
+</form>
+<style>.send-opts { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; margin-top:14px; padding:14px 18px; }
+.send-opts label { font-size:.92rem; } .send-opts select { width:auto; padding:2px 6px; }</style>
 {% endif %}
 {% endif %}
 <dialog id="pick-dlg" style="border:0;border-radius:20px;padding:0;width:min(640px,94vw);max-height:86vh">

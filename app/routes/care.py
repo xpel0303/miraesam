@@ -88,7 +88,24 @@ def daily(request: Request, class_id: str = "", day: str = "", db: Session = Dep
         "prev_day": d - timedelta(days=1), "next_day": d + timedelta(days=1), "today": care.today(),
         "students": students, "cd": cd, "recs": recs, "prev": prev, "subs": _sub_counts(db, [s.id for s in students]),
         "days_with": sorted(days_with), "fmt": care.fmt_num, "ATTEND": care.ATTEND, "HW": care.HW,
+        "sopt": care.send_opts(cls), "WEEK": care.WEEK,
     })
+
+
+@router.post("/send-opts")
+def send_opts_save(request: Request, class_id: str = Form(...), mode: str = Form("daily"), dow: int = Form(4), hour: int = Form(18),
+                   day: str = Form(""), db: Session = Depends(get_db), teacher: Teacher = Depends(current_teacher)):
+    """반마다 학부모 알림: 저장할 때 바로 / 주 1회 모아서."""
+    cls = _class(db, class_id, teacher.academy_id)
+    o = care.send_opts(cls)
+    o.update(mode="weekly" if mode == "weekly" else "daily", dow=dow % 7, hour=max(0, min(23, hour)))
+    if o["mode"] == "weekly":
+        o["last"] = care.weekly_due(o).isoformat()  # 이미 지난 요일 것은 안 보내고 다음부터
+    cls.care_opts = o
+    db.commit()
+    flash(request, f"{cls.name}: " + ("저장할 때 바로 학부모에게 알림을 보내요." if o["mode"] == "daily"
+                                       else f"매주 {care.WEEK[o['dow']]}요일 {o['hour']}시에 그 주 기록을 한 번에 보내요."))
+    return RedirectResponse(f"/care?class_id={cls.id}" + (f"&day={day}" if day else ""), status_code=303)
 
 
 @router.post("")
