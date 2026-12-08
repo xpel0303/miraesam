@@ -10,6 +10,8 @@
       <div class="field"><label for="title">제목 <span class="hint">PDF 위 띠에 들어가요</span></label><input type="text" id="title" name="title" value="{{ form.title or '' }}" placeholder="예: 2026 고1 9월 모의고사 정리"></div>
       <div class="field"><label for="level">대상</label><select id="level" name="level">{% for l in levels %}<option value="{{ l }}" {% if form.level == l %}selected{% endif %}>{{ l or "정하지 않음" }}</option>{% endfor %}</select></div>
     </div>
+    <div class="field"><label>디자인</label><span class="sty">{% for k, n in [("navy", "스타일 1 · 남색"), ("pink", "스타일 2 · 분홍")] %}<label><input type="radio" name="style" value="{{ k }}" {% if (form.style or 'navy') == k %}checked{% endif %}><i class="sw sw-{{ k }}"></i>{{ n }}</label>{% endfor %}</span>
+<style>.sty{display:inline-flex;gap:6px;flex-wrap:wrap}.sty label{display:inline-flex;align-items:center;gap:5px;border:1.5px solid var(--line);border-radius:999px;padding:4px 11px;font-weight:600;font-size:13.5px;cursor:pointer;margin:0}.sty label:has(input:checked){border-color:var(--brand);background:var(--fill)}.sty input{width:auto;margin:0}.sw{display:inline-block;width:22px;height:12px;border-radius:3px}.sw-navy{background:linear-gradient(90deg,#1B2A5C 70%,#E07A1F 70%)}.sw-pink{background:#e8418c}</style></div>
     <label style="font-weight:400"><input type="checkbox" name="show_lines" value="1" {% if form.show_lines %}checked{% endif %}> 한 줄 해석(끊어 읽기) 쪽 넣기</label>
   </section>
   <div id="passages">

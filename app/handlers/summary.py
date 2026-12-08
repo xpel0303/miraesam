@@ -47,7 +47,7 @@ def _fit(academy, s, ps: list[dict], show_lines: bool, chunk: int = 6):
         part = ps[start:start + chunk]
         groups = []
         for p in part:
-            base = {"academy": academy, "s": s, "doc_title": s.title}
+            base = {"academy": academy, "s": s, "doc_title": s.title, "style": (s.options or {}).get("style", "pink")}
             groups.append([{**base, "passages": [{**p, "z1": z, "z2": z}], "part": "p1", "show_lines": False} for z in range(LEVELS)])
             if show_lines:
                 groups.append([{**base, "passages": [{**p, "z1": z, "z2": z}], "part": "p2", "show_lines": True} for z in range(LEVELS)])
@@ -72,7 +72,8 @@ def render_summary_pdf(ctx: JobContext, set_id: int) -> dict:
     _fit(academy, s, ps, show_lines)
     ctx.step("PDF 만드는 중", 90)
     pdf = render_pdf("pdf/summary.html", {"academy": academy, "s": s, "passages": ps, "doc_title": s.title,
-                                          "show_lines": show_lines, "part": "all"}, chunk_key="passages")
+                                          "show_lines": show_lines, "part": "all", "style": (s.options or {}).get("style", "pink")},
+                     chunk_key="passages")
     fid = ctx.save_file(f"{s.title}_지문정리.pdf", "application/pdf", pdf)
     with session_scope() as db:
         row = db.get(SummarySet, set_id)

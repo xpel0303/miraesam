@@ -12,6 +12,8 @@
   <div class="panel-head"><h2>PDF</h2>
     {% if not busy %}<div class="actions">
       {% if all_done %}<form method="post" action="/summary/{{ s.id }}/render" class="actions">
+<span class="sty">{% for k, n in [("navy", "스타일 1 · 남색"), ("pink", "스타일 2 · 분홍")] %}<label><input type="radio" name="style" value="{{ k }}" {% if (s.options.style or 'pink') == k %}checked{% endif %}><i class="sw sw-{{ k }}"></i>{{ n }}</label>{% endfor %}</span>
+<style>.sty{display:inline-flex;gap:6px;flex-wrap:wrap}.sty label{display:inline-flex;align-items:center;gap:5px;border:1.5px solid var(--line);border-radius:999px;padding:4px 11px;font-weight:600;font-size:13.5px;cursor:pointer;margin:0}.sty label:has(input:checked){border-color:var(--brand);background:var(--fill)}.sty input{width:auto;margin:0}.sw{display:inline-block;width:22px;height:12px;border-radius:3px}.sw-navy{background:linear-gradient(90deg,#1B2A5C 70%,#E07A1F 70%)}.sw-pink{background:#e8418c}</style>
           <label class="small" style="font-weight:400;margin:0"><input type="checkbox" name="show_lines" value="1" {% if s.options.show_lines %}checked{% endif %}> 한 줄 해석 쪽 넣기</label>
           <button class="btn {{ '' if s.options.dirty else 'ghost' }} small" type="submit">PDF 다시 만들기</button></form>
       {% else %}<form method="post" action="/summary/{{ s.id }}/retry"><button class="btn small" type="submit">못 만든 지문 이어서 만들기</button></form>{% endif %}

@@ -6,7 +6,7 @@
 ## 어디에 있나
 - 코드: GitHub `xpel0303/miraesam` (main 브랜치에 바로 올림)
 - 서버: Render 웹 서비스 `miraesam` (https://miraesam.onrender.com, 무료 요금제 512MB, 싱가포르)
-  - 자동 배포가 아니라 **대시보드 → Manual Deploy → Deploy latest commit** 으로 올림
+  - 지금은 GitHub main 에 올리면 **자동 배포(Auto-Deploy)** 됨 (12/8 확인). 안 되면 대시보드 → Manual Deploy → Deploy latest commit
 - DB: Neon Postgres (주소는 Render 환경변수 `DATABASE_URL`에만 있음)
 
 ## 꼭 지킬 것
@@ -36,6 +36,7 @@
 ## 기능별 메모
 - **단어장** (`app/vocab`): 실전형 시험지(객관식+주관식, 정답지 따로), 지문별 시험지/페이지, 단어 수 제한 없음(MAX_WORDS 3000).
 - **기본 단어장** (`word_lists.is_base`, `vocab/base_import.py`, /vocab/base): 원장님 단계별 교재 단어장 엑셀(.xlsx/.zip, '단어장' 시트 Day|번호|표제어|품사|뜻|교과서 예문)을 올리면 단어장 맨 위 '📚 기본 단어장' 카드로. Day → 단어 src('Day 01')라 시험지·숙제의 지문별 고르기가 Day 고르기가 됨. 같은 제목이면 단어만 바꿈. 엑셀(교과서 예문)은 저장소에 넣지 않음(DB에만).
+- **지문 한쪽 정리 디자인** (`pdf/summary.html`): options.style — 'navy'(스타일 1, 사이트 톤 남색+주황, Jua 제목, 새로 만들 때 기본) / 'pink'(스타일 2, 예전 분홍, style 없는 옛 자료). 만들기·결과 화면에서 고르고 'PDF 다시 만들기'(AI 다시 안 돌림). 원장님 요청 12/8.
 - **흐름분석** (`app/flow`): 왼쪽 한글 분류·구조 도식 + 오른쪽 4컷 만화, A4 가로 한 지문 한 쪽, 감자꽃 글꼴, `**하이라이트**`.
 - **단어 숙제 (클래스카드식)**: 숙제 만들 때 단어 퀴즈에 학습 단계 선택(`homework/spec.py` `STAGE_SETS`). 학생은 암기(카드)·리콜(뜻 고르기)·스펠(철자)·매칭 게임·테스트를 순서 없이. 진행은 `homework_results.stages`, 화면 `student/hw_vocab*.html`, 같은 숙제 친구들 순위(게임 기록·테스트 점수).
 - **단어 숙제 자동 일정** (`homework/plan.py`, `routes/hwplan.py` /homework/plans, 표 `homework_plans`, 화면 `hwplan/`): 단어장 + 반 + 요일 + 시각 + 시작 Day + 복습 간격(gap, 기본 2: 3회 = Day3+Day1, 한 칸에 섞음). 회차 r: 새 = units[start+r], 복습 = units[start+r-gap], 끝난 뒤 gap회 더(복습만). `catch_up()` 이 시각 지난 회차를 숙제로 냄(made에 회차→{hid,date}) — push 루프(5분마다)·학생 홈·숙제 화면·일정 화면에서 불림(무료 서버가 잠들어도 깨면 따라잡음, 알림은 오늘 회차만). 멈춤/다시 시작(settings.resume 이후 날짜로), 이미 시작하면 단어장·시작 Day·gap·시작일 고정. 숙제 화면 '📅 단어 숙제 자동 일정'.

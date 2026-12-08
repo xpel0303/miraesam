@@ -7,34 +7,48 @@
   @font-face { font-family: "NanumSquareRound"; font-weight: 700; src: url("{{ font_dir }}/NanumSquareRoundB.woff2") format("woff2"); }
   @font-face { font-family: "NanumSquareRound"; font-weight: 800; src: url("{{ font_dir }}/NanumSquareRoundEB.woff2") format("woff2"); }
   html { font-family: "NanumSquareRound", "Nanum Gothic", sans-serif; }
-  :root { --pk: #e8418c; --pk-bg: #fbe0ed; }
+  {# 스타일: navy = 스타일 1 (사이트 톤, 남색 + 주황 포인트, Jua 제목) / pink = 스타일 2 (예전 분홍) #}
+  {% if style == "pink" %}
+  :root { --pk: #e8418c; --pk-bg: #fbe0ed; --line: #e8418c; --accent: #e8418c; }
+  {% else %}
+  @font-face { font-family: "Jua"; src: url("{{ font_dir }}/jua-korean.woff2"); }
+  @font-face { font-family: "Jua"; src: url("{{ font_dir }}/jua-latin.woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+  :root { --pk: #1B2A5C; --pk-bg: #EEF0F7; --line: #b9c0d8; --accent: #E07A1F; }
+  .banner { border-bottom: 2.4pt solid var(--accent); }
+  .banner .t { font-family: "Jua", "NanumSquareRound", sans-serif; font-weight: 400; letter-spacing: 0.3pt; }
+  .banner .l { color: #FFD9B5; }
+  .pill { border-left: 3pt solid var(--accent); }
+  table.key td.k { color: var(--pk); }
+  table.voc td.w { color: var(--pk); }
+  table.ln td.l .no { background: var(--pk); color: #fff; border-color: var(--pk) !important; }
+  {% endif %}
   .psg { break-before: page; }
   .psg.first { break-before: auto; }
   .banner { background: var(--pk); color: #fff; text-align: center; }
   .banner .t { font-weight: 800; }
   .banner .l { margin-left: 6pt; font-weight: 700; }
   .pill { display: inline-block; background: var(--pk); color: #fff; font-weight: 800; }
-  .box { border: 0.8pt solid var(--pk); }
+  .box { border: 0.8pt solid var(--line); }
   .pass { display: table; width: 100%; table-layout: fixed; }
   .pass > div { display: table-cell; vertical-align: top; text-align: justify; }
-  .pass .en { width: 53%; border-right: 0.8pt solid var(--pk); }
+  .pass .en { width: 53%; border-right: 0.8pt solid var(--line); }
   .pass .ko { width: 47%; }
   table.key td, table.voc td { border: 0; }
   table.key td.k { color: var(--pk); font-weight: 800; text-align: center; vertical-align: middle; white-space: nowrap; }
-  table.voc td.sep { border-left: 0.6pt dotted var(--pk); }
-  table.voc td.mid { border-left: 0.8pt solid var(--pk); }
+  table.voc td.sep { border-left: 0.6pt dotted var(--line); }
+  table.voc td.mid { border-left: 0.8pt solid var(--line); }
   table.voc td.w { font-weight: 700; }
   .keep { break-inside: avoid; }
   .lines-page { break-before: page; }
   table.ln { border-collapse: separate; border-spacing: 0; table-layout: fixed; }
   table.ln td { border: 0; vertical-align: top; }
   table.ln tr { break-inside: avoid; }
-  table.ln td.l { width: 70%; border-left: 0.8pt solid var(--pk); border-right: 0.8pt solid var(--pk); }
+  table.ln td.l { width: 70%; border-left: 0.8pt solid var(--line); border-right: 0.8pt solid var(--line); }
   table.ln td.r { width: 30%; background: var(--pk-bg); }
   table.ln td.l .no { display: inline-block; text-align: center; border: 0.7pt solid var(--ink); font-weight: 700; margin-right: 4pt; }
   table.ln tr.top td, table.ln tr.bot td { padding: 0; }
-  table.ln tr.top td.l { border-top: 0.8pt solid var(--pk); }
-  table.ln tr.bot td.l { border-bottom: 0.8pt solid var(--pk); }
+  table.ln tr.top td.l { border-top: 0.8pt solid var(--line); }
+  table.ln tr.bot td.l { border-bottom: 0.8pt solid var(--line); }
   {# 글자 크기 단계: 0 = 가장 크게 … 끝 = 가장 작게. 지문마다 한 쪽에 들어가는 가장 큰 단계를 골라 씀 #}
   {% for k in range(SCALES|length) %}{% set x = SCALES[k] %}{% set lh = 1.78 if x >= 1 else 1.78 - (1 - x) * 1.9 %}
   .a{{ k }} .banner { border-radius: {{ 20 * x }}pt; padding: {{ 9 * x }}pt 14pt {{ 8 * x }}pt; margin: 0 0 {{ 12 * x }}pt; }

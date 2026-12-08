@@ -49,7 +49,7 @@ def index(request: Request, teacher: Teacher = Depends(current_teacher), db: Ses
 
 @router.get("/new")
 def new(request: Request, teacher: Teacher = Depends(current_teacher)):
-    return render(request, "summary/new.html", {"teacher": teacher, "form": {"passages": [{}], "show_lines": True},
+    return render(request, "summary/new.html", {"teacher": teacher, "form": {"passages": [{}], "show_lines": True, "style": "navy"},
                                                 "spec": spec, "levels": LEVELS, "active": "summary"})
 
 
@@ -73,7 +73,8 @@ async def create(request: Request, teacher: Teacher = Depends(current_teacher), 
         errors.append(f"지문은 한 번에 {spec.MAX_PASSAGES}개까지입니다.")
     if not teacher.gemini_key_enc:
         errors.append("Gemini API 키가 없습니다. 설정에서 키를 먼저 넣어 주세요.")
-    options = {"level": level if level in LEVELS else "", "show_lines": f.get("show_lines") == "1"}
+    options = {"level": level if level in LEVELS else "", "show_lines": f.get("show_lines") == "1",
+               "style": "pink" if f.get("style") == "pink" else "navy"}
     if errors:
         form = {"title": title, **options, "passages": [{"title": t, "text": x} for t, x in zip(titles, texts)] or [{}]}
         return render(request, "summary/new.html", {"teacher": teacher, "form": form, "errors": errors, "spec": spec, "levels": LEVELS,
@@ -140,7 +141,7 @@ async def rerender(sid: int, request: Request, teacher: Teacher = Depends(curren
     s = _own(db, sid, teacher)
     if not _busy(db, s):
         f = await request.form()
-        s.options = {**(s.options or {}), "show_lines": f.get("show_lines") == "1"}
+        s.options = {**(s.options or {}), "show_lines": f.get("show_lines") == "1", "style": "pink" if f.get("style") == "pink" else "navy"}
         _start(db, s, teacher, "summary_render", f"지문 정리 PDF 다시 만들기 · {s.title}")
     return _go(f"/summary/{sid}")
 
