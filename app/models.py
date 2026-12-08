@@ -1025,6 +1025,26 @@ class FinalSet(Base):
     teacher: Mapped["Teacher | None"] = relationship()
 
 
+class ReadingSet(Base):
+    """구조 독해 워크시트 (초등 끊어 읽기 / 중등 구조 독해 / 고등 논리 독해).
+    passages: [{title, text, status, error, data(reading.clean 결과)}], options: {level, key_file_id}"""
+
+    __tablename__ = "reading_sets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    academy_id: Mapped[int] = mapped_column(ForeignKey("academies.id"), index=True)
+    teacher_id: Mapped[int | None] = mapped_column(ForeignKey("teachers.id"), nullable=True)
+    title: Mapped[str] = mapped_column(String(120))
+    options: Mapped[dict] = mapped_column(JSON, default=dict)
+    passages: Mapped[list] = mapped_column(JSON, default=list)
+    file_id: Mapped[int | None] = mapped_column(ForeignKey("stored_files.id"), nullable=True)
+    last_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+    teacher: Mapped["Teacher | None"] = relationship()
+
+
 class HomeworkPlan(Base):
     """단어 숙제 자동 일정: 정한 요일·시각마다 단어장의 다음 Day(+복습 Day)로 숙제를 자동으로 냄.
     made: {"0": {"hid": 숙제 id, "date": "YYYY-MM-DD"}, ...}  (회차 번호는 0부터)"""

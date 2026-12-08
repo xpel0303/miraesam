@@ -1,0 +1,180 @@
+"""구조 독해 워크시트 (미래샘 3종): 초등 끊어 읽기 / 중등 구조 독해 / 고등 논리 독해.
+
+지문을 코드가 문장으로 나눠 번호(①②…)를 붙이고, Gemini는 번호로만 가리킴 → clean() 이 번호·본문과 맞는지 검사.
+원장님 요청(12/8): 스킬 miraesaem-elementary-chunk-reading / middle-structure-reading / high-logic-reading 을 사이트로.
+"""
+import re
+
+from ..final import split_sentences
+
+MAX_PASSAGES = 20
+NUM = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚"
+
+LEVELS = {
+    "elem": {"name": "초등 끊어 읽기", "who": "초등 고학년~중1", "title": "끊어 읽기 워크시트",
+             "desc": "끊어 읽기 표시지 · 주어·동사 찾기 + 확인 질문 · 내 문장 만들기"},
+    "mid": {"name": "중등 구조 독해", "who": "중2~3", "title": "구조 독해 워크시트",
+            "desc": "긴 문장 해부지 · 글 흐름 지도(주제문·연결어·지시어) · 지문 속 문법 노트"},
+    "high": {"name": "고등 논리 독해", "who": "고1~3", "title": "논리 독해 워크시트",
+             "desc": "글 흐름·논리 단서 · 근거 찾기 + 패러프레이즈 · 한 문장 요약 · 서술형 변환"},
+}
+
+CUT_RULES = ["주어가 길면 동사 앞에서 끊어요", "전치사(in, on, to, after…) 앞에서 끊어요", "to + 동사원형 앞에서 끊어요",
+             "접속사(and, but, because, when, if) 앞에서 끊어요", "who, which, that 앞에서 끊어요"]
+
+SYSTEM = """당신은 한국 영어학원의 독해 워크시트를 만드는 베테랑 강사입니다(미래샘 영어연구소 양식).
+- 지문은 고치지 않습니다. 문장은 [번호]로만 가리킵니다.
+- 직독직해는 반드시 영어 순서대로, 앞에서부터 덩어리별로 씁니다(뒤에서 거꾸로 해석 금지). 단어마다 끊지 않습니다.
+- 학생용 설명은 짧고 쉬운 우리말로 씁니다. JSON 객체 하나로만 답합니다."""
+
+
+def numbered(text: str) -> list[str]:
+    return split_sentences(text)
+
+
+def _ns(sents: list[str]) -> str:
+    return "\n".join(f"[{i + 1}] {s}" for i, s in enumerate(sents))
+
+
+def prompt(level: str, text: str) -> str:
+    sents = numbered(text)
+    head = f"[지문 문장]\n{_ns(sents)}\n\n"
+    if level == "elem":
+        return head + """초등 끊어 읽기 워크시트입니다. 다음 JSON 을 채우세요.
+- 문장 5~8개를 고릅니다. 15단어 이하, 끊는 연습이 되는 문장(전치사구, to부정사, 접속사, 관계사)을 우선. 3~5단어짜리 짧은 문장은 '안 끊어도 되는 문장'으로 1개만(있으면).
+- chunks 를 이으면 그 문장과 글자 하나 다르지 않아야 합니다.
+{
+ "items": [{"n": 문장번호, "chunks": ["My brother", "goes", "to the library", "after school."], "ko": ["내 남동생은", "간다", "도서관에", "방과 후에"],
+            "subj": ["주어(문장에 있는 그대로)"], "verbs": ["동사(문장에 있는 그대로)"], "q": "누가?/뭘 했어?/어디서·언제? 중 하나로 확인 질문", "a": "짧은 답",
+            "alt": "끊는 자리가 2가지 가능하면 다른 정답을 / 로 (없으면 빈 문자열)", "short": 짧아서 안 끊는 문장이면 true}],
+ "mine": [{"n": 문장번호, "src": "덩어리를 / 로 나눈 원래 문장", "ex": ["덩어리 하나만 바꾼 모범 문장 1", "모범 문장 2"]}]   // 2~3개
+}"""
+    if level == "mid":
+        return head + """중등(중2~3) 구조 독해 워크시트입니다. 다음 JSON 을 채우세요.
+{
+ "long": [{"n": 번호, "verb": "본동사(문장에 있는 그대로)", "subj": "주어 핵심어", "mods": ["( )로 묶을 수식어구 — 문장에 있는 그대로"],
+           "struct": "주어 ○○ — 동사 ○○ — 나머지 ○○ (한 줄)", "ko": "앞에서부터 / 로 끊은 직독직해"}],   // 해석을 막는 긴 문장 3개 (긴 주어·분사·관계사·가주어·도치 등)
+ "topic": {"n": 주제문 번호, "ko": "주제 한 줄"},
+ "connectors": [{"word": "지문에 있는 연결어", "n": 번호, "role": "반전|예시|결론|추가|원인|대조"}],
+ "refs": [{"word": "지시어(this belief, it, they 등 지문 그대로)", "n": 번호, "target": "가리키는 말(지문 속 정확한 표현)", "ko": "우리말 뜻"}],   // 2~5개
+ "flow": {"claim": "주장 한 줄", "reason": "이유 한 줄", "example": "예시 한 줄"},
+ "grammar": [{"n": 번호, "where": "지문 속 해당 부분(그대로)", "function": "이 부분이 하는 일 — 이걸 알면 해석이 어떻게 달라지는지", "name": "문법 이름",
+              "test": "시험 포인트(어법·서술형으로 바뀌는 자리, 수일치·능수동·what/that·-ing/p.p.·to부정사/동명사면 꼭)", "ex": ["예문 1", "예문 2"]}]   // 2~3개
+}"""
+    return head + """고등 논리 독해 워크시트입니다. 다음 JSON 을 채우세요.
+{
+ "topic": {"n": 주제문 번호, "ko": "주제 한 줄"}, "develop": "통념→반박|문제→해결|주장→근거|비교·대조",
+ "clues": [{"kind": "연결어|지시어|a→the|대명사", "expr": "지문 표현 그대로", "n": 번호, "link": "몇 번 문장의 무엇과 이어지는지 한 줄"}],   // 4~6개
+ "summary_q": {"text": "지문 요약문 (A)와 (B) 두 빈칸 포함, 영어", "a": "(A) 정답 단어", "b": "(B) 정답 단어", "basis": [근거 문장 번호]},
+ "para": [{"src": "지문 표현(번호)", "dst": "요약문·바꿔 쓴 표현"}],   // 3~5개
+ "summary": ["영어 한 문장 요약 모범 1 (15~25단어, 지문 어구 4단어 이상 그대로 쓰지 않기)", "모범 2"],
+ "rewrite": [{"n": 번호, "task": "조건 (학교 서술형처럼: 무엇으로 시작, 몇 단어, 주어진 단어)", "answer": "정답 문장", "points": "채점 포인트(어순·수일치·동사 형태)"}]   // 2개, 특수 구문(도치·강조·분사구문·가주어·관계사)
+}"""
+
+
+def _norm(t: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", (t or "").lower())
+
+
+def _in(part: str, sent: str) -> bool:
+    return bool(part) and _norm(part) in _norm(sent)
+
+
+def _num(x, n: int) -> int | None:
+    try:
+        x = int(x)
+    except (TypeError, ValueError):
+        return None
+    return x if 1 <= x <= n else None
+
+
+def _s(v, k=200) -> str:
+    return " ".join(str(v or "").split())[:k]
+
+
+def clean(level: str, raw, text: str) -> dict:
+    raw = raw if isinstance(raw, dict) else {}
+    sents = numbered(text)
+    n = len(sents)
+    out = {"sentences": sents, "level": level}
+    if level == "elem":
+        items = []
+        for it in raw.get("items") or []:
+            k = _num(it.get("n"), n)
+            ch = [_s(c, 120) for c in it.get("chunks") or [] if _s(c)]
+            if not k or not ch or _norm("".join(ch)) != _norm(sents[k - 1]):
+                continue
+            ko = [_s(c, 60) for c in it.get("ko") or []]
+            subj = [_s(x, 60) for x in it.get("subj") or [] if _in(x, sents[k - 1])]
+            verbs = [_s(x, 40) for x in it.get("verbs") or [] if _in(x, sents[k - 1])]
+            items.append({"n": k, "text": sents[k - 1], "chunks": ch, "ko": ko[:len(ch)] if len(ko) >= len(ch) else ko,
+                          "subj": subj, "verbs": verbs, "q": _s(it.get("q"), 60), "a": _s(it.get("a"), 60),
+                          "alt": _s(it.get("alt"), 160), "short": bool(it.get("short"))})
+            if len(items) >= 8:
+                break
+        out["items"] = items
+        out["mine"] = [{"n": _num(m.get("n"), n), "src": _s(m.get("src"), 200), "ex": [_s(x, 160) for x in (m.get("ex") or [])][:2]}
+                       for m in (raw.get("mine") or []) if isinstance(m, dict) and _num(m.get("n"), n)][:3]
+        return out
+    if level == "mid":
+        longs = []
+        for l in raw.get("long") or []:
+            k = _num(l.get("n"), n)
+            if not k or not _in(l.get("verb"), sents[k - 1]):
+                continue
+            longs.append({"n": k, "text": sents[k - 1], "verb": _s(l.get("verb"), 40), "subj": _s(l.get("subj"), 60),
+                          "mods": [_s(m, 160) for m in l.get("mods") or [] if _in(m, sents[k - 1])][:4],
+                          "struct": _s(l.get("struct"), 160), "ko": _s(l.get("ko"), 300)})
+        out["long"] = longs[:3]
+        t = raw.get("topic") or {}
+        out["topic"] = {"n": _num(t.get("n"), n), "ko": _s(t.get("ko"), 120)}
+        out["connectors"] = [{"word": _s(c.get("word"), 30), "n": _num(c.get("n"), n), "role": _s(c.get("role"), 10)}
+                             for c in raw.get("connectors") or [] if _num(c.get("n"), n) and _in(c.get("word"), sents[_num(c.get("n"), n) - 1])][:6]
+        out["refs"] = [{"word": _s(r.get("word"), 40), "n": _num(r.get("n"), n), "target": _s(r.get("target"), 160), "ko": _s(r.get("ko"), 80)}
+                       for r in raw.get("refs") or [] if _num(r.get("n"), n) and _in(r.get("word"), sents[_num(r.get("n"), n) - 1])][:5]
+        f = raw.get("flow") or {}
+        out["flow"] = {k: _s(f.get(k), 120) for k in ("claim", "reason", "example")}
+        out["grammar"] = [{"n": _num(g.get("n"), n), "where": _s(g.get("where"), 120), "function": _s(g.get("function"), 160),
+                           "name": _s(g.get("name"), 60), "test": _s(g.get("test"), 200), "ex": [_s(x, 140) for x in g.get("ex") or []][:2]}
+                          for g in raw.get("grammar") or [] if _num(g.get("n"), n) and _in(g.get("where"), sents[_num(g.get("n"), n) - 1])][:3]
+        return out
+    t = raw.get("topic") or {}
+    out["topic"] = {"n": _num(t.get("n"), n), "ko": _s(t.get("ko"), 120)}
+    out["develop"] = _s(raw.get("develop"), 20)
+    out["clues"] = [{"kind": _s(c.get("kind"), 10), "expr": _s(c.get("expr"), 60), "n": _num(c.get("n"), n), "link": _s(c.get("link"), 140)}
+                    for c in raw.get("clues") or [] if _num(c.get("n"), n) and _in(c.get("expr"), sents[_num(c.get("n"), n) - 1])][:6]
+    sq = raw.get("summary_q") or {}
+    out["summary_q"] = {"text": _s(sq.get("text"), 300), "a": _s(sq.get("a"), 30), "b": _s(sq.get("b"), 30),
+                        "basis": [x for x in (_num(b, n) for b in (sq.get("basis") or [])) if x]} if sq.get("text") else None
+    out["para"] = [{"src": _s(p.get("src"), 140), "dst": _s(p.get("dst"), 140)} for p in raw.get("para") or [] if p.get("src")][:5]
+    out["summary"] = [_s(x, 300) for x in raw.get("summary") or []][:2]
+    out["rewrite"] = [{"n": _num(r.get("n"), n), "src": sents[_num(r.get("n"), n) - 1], "task": _s(r.get("task"), 160),
+                       "answer": _s(r.get("answer"), 300), "points": _s(r.get("points"), 200)}
+                      for r in raw.get("rewrite") or [] if _num(r.get("n"), n) and r.get("answer")][:2]
+    return out
+
+
+def enough(d: dict) -> bool:
+    lv = d.get("level")
+    if lv == "elem":
+        return len(d.get("items") or []) >= 4
+    if lv == "mid":
+        return len(d.get("long") or []) >= 2 and len(d.get("grammar") or []) >= 2
+    return len(d.get("clues") or []) >= 3 and bool(d.get("summary_q")) and len(d.get("rewrite") or []) >= 1
+
+
+def mark(text: str, subj: list[str], verbs: list[str], mods: list[str] | None = None) -> str:
+    """정답지용: 주어 밑줄, 동사 동그라미, 수식어 ( ). HTML 문자열."""
+    from markupsafe import escape
+    t = str(escape(text))
+    for m in mods or []:
+        m = str(escape(m))
+        if m in t:
+            t = t.replace(m, f'<span class="pr">({m})</span>', 1)
+    for v in verbs:
+        v = str(escape(v))
+        t = re.sub(rf"(?<![\w>])({re.escape(v)})(?![\w<])", r'<span class="vb">\1</span>', t, count=1)
+    for s in subj:
+        s = str(escape(s))
+        t = re.sub(rf"(?<![\w>])({re.escape(s)})(?![\w])", r'<span class="sj">\1</span>', t, count=1)
+    return t

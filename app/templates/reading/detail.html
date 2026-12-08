@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ s.title }} · {{ APP_NAME }}{% endblock %}
+{% block main %}
+<p class="small"><a href="/reading">구조 독해 워크시트</a></p>
+<h1>{{ s.title }}</h1>
+<p class="lead">{{ lv.name }} ({{ lv.who }}) · 지문 {{ s.passages|length }}개 · {{ s.teacher.name if s.teacher else "" }} · {{ s.created_at|kst("%Y-%m-%d") }}</p>
+{% if busy %}<div class="job" data-job-id="{{ job.id }}" data-reload></div>
+{% elif job and job.status == "failed" %}<div class="flash error" role="alert">{{ job.error }}</div>{% endif %}
+<section class="panel">
+  <div class="panel-head"><h2>학생용 · 정답지</h2>
+    {% if not busy and not all_done %}<form method="post" action="/reading/{{ s.id }}/retry"><button class="btn small" type="submit">못 만든 지문 이어서 만들기</button></form>{% endif %}</div>
+  {% if s.file_id %}<div class="actions"><a class="btn" href="/files/{{ s.file_id }}" target="_blank" rel="noopener">학생용 PDF</a>{% if s.options.key_file_id %}<a class="btn" href="/files/{{ s.options.key_file_id }}" target="_blank" rel="noopener">정답지 PDF</a>{% endif %}</div>
+  {% elif busy %}<p class="muted small" style="margin:0">다 만들면 여기에 PDF가 생겨요. 지문 하나에 30초~1분쯤 걸려요.</p>{% else %}<p class="muted small" style="margin:0">아직 PDF가 없어요.</p>{% endif %}
+</section>
+{% for p in s.passages %}{% set idx = loop.index0 %}{% set d = p.data %}
+<section class="panel">
+  <div class="panel-head"><h2>{{ p.title or "지문 " ~ loop.index }}</h2>
+    <span class="tag">{% if p.status == "done" %}완료{% elif p.status == "failed" %}실패{% else %}만드는 중{% endif %}</span></div>
+  {% if p.status == "failed" and p.error %}<div class="flash error">{{ p.error }}</div>{% endif %}
+  {% if p.warnings %}<div class="flash small">{{ p.warnings|join(" / ") }}</div>{% endif %}
+  {% if p.status == "done" and d %}<p class="small muted" style="margin:0">
+    {% if d.level == "elem" %}끊어 읽기 문장 {{ d["items"]|length }}개 · 내 문장 만들기 {{ d.mine|length }}개
+    {% elif d.level == "mid" %}긴 문장 {{ d.long|length }}개 · 주제문 {{ spec.NUM[d.topic.n - 1] if d.topic.n else "-" }} · 연결어 {{ d.connectors|length }} · 지시어 {{ d.refs|length }} · 문법 노트: {{ d.grammar|map(attribute="name")|join(", ") }}
+    {% else %}주제문 {{ spec.NUM[d.topic.n - 1] if d.topic.n else "-" }} · {{ d.develop }} · 논리 단서 {{ d.clues|length }} · 패러프레이즈 {{ d.para|length }} · 서술형 {{ d.rewrite|length }}{% endif %}</p>{% endif %}
+  {% if not busy and p.status in ("done", "failed") %}
+  <form method="post" action="/reading/{{ s.id }}/regenerate/{{ idx }}" style="margin-top:10px" onsubmit="return confirm('이 지문 워크시트를 새로 만들까요?')"><button class="btn ghost small" type="submit">이 지문 새로 만들기</button></form>{% endif %}
+</section>
+{% endfor %}
+{% if not busy %}<form method="post" action="/reading/{{ s.id }}/delete" onsubmit="return confirm('지울까요?')"><button class="btn danger small" type="submit">지우기</button></form>{% endif %}
+<script>
+  document.addEventListener("job:done", (e) => { if (e.target.matches("[data-reload]")) setTimeout(() => location.reload(), 600); });
+  const watch = document.querySelector("[data-reload]");
+  if (watch) new MutationObserver(() => { if (watch.classList.contains("failed")) setTimeout(() => location.reload(), 1500); }).observe(watch, { attributes: true, attributeFilter: ["class"] });
+</script>
+{% endblock %}

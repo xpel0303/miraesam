@@ -31,6 +31,7 @@ FEATURES: list[Feature] = [
     Feature("flow", "흐름분석", "수업 자료", "지문을 우리말로 분류·구조화한 흐름도 + 중요 단어로 그린 네 컷 만화 (한 장)", 2, True, "/flow"),
     Feature("textbook", "본문 워크북 (10단계)", "수업 자료", "본문 해석지·빈칸(우리말/영문)·해석·이야기 순서배열·어법 선택·어색한 곳·순서배열·영작·Check + 정답", 2, True, "/textbook"),
     Feature("analysis", "지문 분석", "수업 자료", "문장별 구문 분석·해석·어휘·어법 포인트", 2, True, "/analysis"),
+    Feature("reading", "구조 독해 워크시트", "수업 자료", "지문 + 수준(초등 끊어 읽기·중등 구조 독해·고등 논리 독해) → 학생용 워크시트·정답지", 2, True, "/reading"),
     Feature("comprehension", "내용이해 워크북", "수업 자료", "OX 한글·영어, 목표어법 작문, 단어 뜻 쓰기", 2, True, "/comprehension"),
     Feature("variant", "변형문제", "수업 자료", "빈칸·순서·삽입·요약 등 수능 유형 변형문제", 2, True, "/variant"),
     Feature("vocab", "단어장", "수업 자료", "지문 단어장, 유의어·반의어, 단어 시험, 학생 퀴즈", 2, True, "/vocab"),

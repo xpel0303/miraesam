@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>{{ doc_title }}</title>
+<style>
+@font-face { font-family: "NSR"; font-weight: 400; src: url("{{ font_dir }}/NanumSquareRoundR.woff2"); }
+@font-face { font-family: "NSR"; font-weight: 700; src: url("{{ font_dir }}/NanumSquareRoundB.woff2"); }
+@font-face { font-family: "NSR"; font-weight: 800; src: url("{{ font_dir }}/NanumSquareRoundEB.woff2"); }
+@font-face { font-family: "Jua"; src: url("{{ font_dir }}/jua-korean.woff2"); }
+@font-face { font-family: "Jua"; src: url("{{ font_dir }}/jua-latin.woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+@page { size: A4; margin: 18mm 18mm 16mm;
+  @bottom-left { content: "미래샘 영어연구소"; font-family: NSR; font-weight: 700; font-size: 8pt; color: #1B2A5C; }
+  @bottom-right { content: counter(page); font-family: NSR; font-size: 8pt; color: #777; } }
+{% if chunked %}@page :first { counter-reset: page {{ page_offset + 1 }}; }{% endif %}
+* { box-sizing: border-box; }
+html { font-family: NSR, sans-serif; font-size: {{ "12pt" if level == "elem" else ("11pt" if level == "mid" else "10.5pt") }}; line-height: 1.55; color: #1a1d29; }
+body { margin: 0; }
+.sheet { break-before: page; } .sheet:first-child { break-before: auto; }
+.top { display: flex; align-items: center; gap: 12pt; border-bottom: 2pt solid #1B2A5C; padding-bottom: 6pt; }
+.top img { height: 24pt; }
+.top h1 { font-family: Jua; font-weight: 400; font-size: 18pt; margin: 0; color: #1B2A5C; flex: 1; }
+.top h1 .k { font-family: NSR; font-weight: 800; font-size: 9pt; background: #E07A1F; color: #fff; border-radius: 4pt; padding: 1pt 7pt; vertical-align: middle; }
+.top .sub { font-size: 8.5pt; color: #555; text-align: right; }
+.who { display: flex; gap: 8pt; margin: 6pt 0 2pt; font-size: 9pt; }
+.who span { border-bottom: 0.8pt solid #999; padding: 2pt 4pt; flex: 1; }
+h2 { font-family: Jua; font-weight: 400; font-size: 13pt; color: #1B2A5C; margin: 12pt 0 4pt; border-left: 4pt solid #E07A1F; padding-left: 7pt; break-after: avoid; }
+.dir { font-size: 0.85em; color: #555; margin: 0 0 6pt; break-after: avoid; }
+.rules { border: 1.2pt solid #1B2A5C; border-radius: 5pt; padding: 5pt 10pt; font-size: 0.85em; margin-top: 8pt; }
+.rules b { color: #1B2A5C; } .rules ol { margin: 2pt 0 0 16pt; padding: 0; }
+.passage { border: 0.8pt solid #c9cde0; border-radius: 5pt; padding: 8pt 11pt; line-height: {{ "1.9" if level != "high" else "1.75" }}; }
+.passage b { color: #1B2A5C; }
+.q { margin: 0 0 3pt; break-inside: avoid; }
+.en { font-size: 1.03em; }
+.ln { border-bottom: 0.7pt solid #aaa; height: 10mm; } .ln.s { height: 8mm; }
+.ex { background: #F4F5FA; border-radius: 4pt; padding: 4pt 9pt; font-size: 0.9em; margin: 2pt 0 6pt; }
+.box { border: 0.8pt solid #c9cde0; border-radius: 5pt; padding: 6pt 10pt; margin: 5pt 0; break-inside: avoid; }
+.lab { font-size: 0.8em; color: #666; margin-top: 3pt; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9em; margin: 3pt 0 6pt; }
+th, td { border: 0.8pt solid #9aa0b4; padding: 4pt 6pt; vertical-align: top; text-align: left; }
+th { background: #EEF0F7; color: #1B2A5C; font-weight: 700; }
+td.b { height: 9.5mm; }
+tr { break-inside: avoid; }
+.a { color: #C45F0A; font-weight: 700; }
+.cut { color: #E07A1F; font-weight: 800; padding: 0 2pt; }
+.sj { text-decoration: underline; text-decoration-thickness: 1.5pt; }
+.vb { border: 1.3pt solid #E07A1F; border-radius: 99pt; padding: 0 3pt; }
+.pr { color: #3E5BB0; }
+.note { font-size: 0.82em; color: #666; }
+.given { font-weight: 700; }
+</style></head><body>
+{% macro logo() %}{% if academy and academy.logo %}<img src="{{ academy.logo }}" alt="">{% else %}<img src="static/logo-word.png" alt="미래샘 영어연구소">{% endif %}{% endmacro %}
+{% set key = part == "key" %}
+{% macro blank(v, cls="b") %}{% if key %}<td><span class="a">{{ v }}</span></td>{% else %}<td class="{{ cls }}"></td>{% endif %}{% endmacro %}
+{% for it in items %}{% set d = it.d %}{% set S = d.sentences %}
+<section class="sheet">
+<div class="top">{{ logo() }}<h1>{{ lv.title }}{% if key %} <span class="k">정답지</span>{% endif %}</h1><span class="sub">{{ s.title }}<br>{{ it.title }} · {{ lv.who }}</span></div>
+{% if not key %}<div class="who"><span>이름 :</span><span>날짜 :</span></div>{% endif %}
+
+{% if level == "elem" %}
+<div class="rules"><b>오늘의 끊는 규칙</b><ol>{% for r in spec.CUT_RULES %}<li>{{ r }}</li>{% endfor %}</ol></div>
+<h2>① 끊어 읽기 표시지</h2>
+<p class="dir">연필로 / 를 표시하고, 덩어리마다 앞에서부터 뜻을 적어요. 어색해도 괜찮아요.</p>
+{% for x in d["items"] %}<div class="q"><div class="en">{{ loop.index }}. {% if key %}{{ x.chunks|join(' <span class="cut">/</span> ')|safe }}{% else %}{{ x.text }}{% endif %}</div>
+  {% if key %}<div class="ex">{{ x.ko|join(" / ") }}{% if x.short %} <span class="note">· 짧은 문장은 안 끊어도 돼요</span>{% endif %}{% if x.alt %} <span class="note">· {{ x.alt }} 도 정답</span>{% endif %}</div>{% else %}<div class="ln"></div>{% endif %}</div>{% endfor %}
+<h2 style="break-before: {{ 'auto' if key else 'page' }}">② 주어·동사 찾기 + 확인 질문</h2>
+<p class="dir">주어(누가)에 밑줄, 동사(뭐 했어)에 동그라미를 하고 질문에 한 줄로 답해요.</p>
+{% for x in d["items"] %}<div class="q"><div class="en">{{ loop.index }}. {% if key %}{{ spec.mark(x.text, x.subj, x.verbs)|safe }}{% else %}{{ x.text }}{% endif %}</div>
+  <div style="font-size:0.9em">Q. {{ x.q }} {% if key %}<span class="a">{{ x.a }}</span>{% endif %}</div>{% if not key %}<div class="ln s"></div>{% endif %}</div>{% endfor %}
+{% if d.mine %}<h2>③ 내 문장 만들기</h2>
+<p class="dir">덩어리 하나만 바꿔서 내 문장을 써요.</p>
+<div class="ex">예) I saw a dog / running in the park. → I saw a cat / sleeping on the sofa.</div>
+{% for m in d.mine %}<div class="q"><div class="en">{{ m.n }}번 → {{ m.src }}</div>
+  {% if key %}<div class="ex">{{ m.ex|join("<br>")|safe }}</div>{% else %}<div class="ln"></div><div class="ln"></div>{% endif %}</div>{% endfor %}{% endif %}
+
+{% else %}
+<h2>지문</h2>
+<div class="passage">{% for x in S %}<b>{{ spec.NUM[loop.index0] }}</b> {{ x }} {% endfor %}</div>
+
+{% if level == "mid" %}
+<h2>③ 긴 문장 해부지</h2>
+<p class="dir">본동사에 동그라미, 꾸며 주는 말에 ( ) 괄호를 치고 구조를 한 줄로 정리해요.</p>
+{% for l in d.long %}<div class="box"><div class="en">{{ spec.NUM[l.n - 1] }} {% if key %}{{ spec.mark(l.text, [l.subj] if l.subj else [], [l.verb], l.mods)|safe }}{% else %}{{ l.text }}{% endif %}</div>
+  {% if key %}<div class="ex">구조: {{ l.struct }}<br>직독직해: {{ l.ko }}</div>{% else %}<div class="lab">주어 - 동사 - 나머지</div><div class="ln s"></div><div class="lab">직독직해</div><div class="ln s"></div>{% endif %}</div>{% endfor %}
+<h2>④ 글 흐름 지도</h2>
+<p>주제문 번호: {% if key %}<span class="a">{{ spec.NUM[d.topic.n - 1] if d.topic.n else "" }} — {{ d.topic.ko }}</span>{% else %}________{% endif %}</p>
+{% if d.connectors %}<table><tr><th>연결어</th><th style="width:14%">문장</th><th>역할 (반전·예시·결론·추가)</th></tr>
+{% for c in d.connectors %}<tr><td>{{ c.word }}</td><td>{{ spec.NUM[c.n - 1] }}</td>{{ blank(c.role) }}</tr>{% endfor %}</table>{% endif %}
+{% if d.refs %}<table><tr><th style="width:34%">지시어</th><th>가리키는 말</th></tr>
+{% for r in d.refs %}<tr><td>{{ r.word }} ({{ spec.NUM[r.n - 1] }})</td>{{ blank(r.target ~ (" (" ~ r.ko ~ ")" if r.ko else "")) }}</tr>{% endfor %}</table>{% endif %}
+<table><tr><th>주장</th><th>이유</th><th>예시</th></tr><tr>{% for k in ("claim", "reason", "example") %}{% if key %}<td><span class="a">{{ d.flow[k] }}</span></td>{% else %}<td style="height:16mm"></td>{% endif %}{% endfor %}</tr></table>
+<h2>⑥ 지문 속 문법 노트</h2>
+<p class="dir">이 부분이 하는 일 → 문법 이름 → 시험 포인트 → 내 문장 순서로 채워요.</p>
+{% for g in d.grammar %}<div class="box"><b>{{ spec.NUM[g.n - 1] }} {{ g.where }}</b>
+<table><tr><th style="width:22%">① 하는 일</th>{{ blank(g.function) }}</tr><tr><th>② 문법 이름</th>{{ blank(g.name) }}</tr>
+<tr><th>③ 시험 포인트</th>{{ blank(g.test) }}</tr><tr><th>④ 내 문장</th>{{ blank(g.ex|join(" / ")) }}</tr></table></div>{% endfor %}
+
+{% else %}
+<h2>④+ 글 흐름·논리 단서</h2>
+<p>주제문 번호: {% if key %}<span class="a">{{ spec.NUM[d.topic.n - 1] if d.topic.n else "" }} — {{ d.topic.ko }}</span>{% else %}______{% endif %}
+ &nbsp; 전개 방식: {% if key %}<span class="a">{{ d.develop }}</span>{% else %}통념→반박 / 문제→해결 / 주장→근거 / 비교·대조{% endif %}</p>
+{% if d.clues %}<table><tr><th style="width:15%">단서 종류</th><th style="width:33%">표현 (문장)</th><th>몇 번 문장과 이어지나</th></tr>
+{% for c in d.clues %}<tr><td>{{ c.kind }}</td><td>{{ c.expr }} ({{ spec.NUM[c.n - 1] }})</td>{{ blank(c.link) }}</tr>{% endfor %}</table>{% endif %}
+<h2>⑤ 근거 찾기 + 패러프레이즈</h2>
+{% if d.summary_q %}<div class="box">요약문: {{ d.summary_q.text }}
+  {% if key %}<br><span class="a">(A) {{ d.summary_q.a }} &nbsp; (B) {{ d.summary_q.b }} — 근거 {% for b in d.summary_q.basis %}{{ spec.NUM[b - 1] }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+  {% else %}<br>(A) ________ (B) ________ &nbsp; 근거 문장 번호: ______{% endif %}</div>{% endif %}
+{% if d.para %}<table><tr><th>지문 표현</th><th>요약문·바꿔 쓴 표현</th></tr>{% for p in d.para %}<tr><td>{{ p.src }}</td>{{ blank(p.dst) }}</tr>{% endfor %}</table>{% endif %}
+<h2>한 문장 요약 + 서술형 변환</h2>
+<div class="box"><b>영어 한 문장 요약</b> <span class="note">(15~25단어, 지문 어구를 4단어 이상 그대로 쓰지 않기)</span>
+  {% if key %}{% for x in d.summary %}<div class="a">{{ loop.index }}) {{ x }}</div>{% endfor %}{% else %}<div class="ln"></div><div class="ln"></div>{% endif %}</div>
+{% for r in d.rewrite %}<div class="box"><b>서술형 {{ loop.index }}</b> {{ spec.NUM[r.n - 1] }} {{ r.src }}<br><span style="font-size:0.92em">조건: {{ r.task }}</span>
+  {% if key %}<div class="a">{{ r.answer }}</div><div class="note">채점 포인트: {{ r.points }}</div>{% else %}<div class="ln"></div>{% endif %}</div>{% endfor %}
+{% endif %}
+{% endif %}
+</section>
+{% endfor %}
+</body></html>

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}새 구조 독해 워크시트 · {{ APP_NAME }}{% endblock %}
+{% block main %}
+<p class="small"><a href="/reading">구조 독해 워크시트</a></p>
+<h1>새 구조 독해 워크시트</h1>
+<p class="lead">지문을 넣고 수준을 고르세요. 지문마다 학생용 워크시트와 정답지를 만들어요. 지문은 고치지 않고 그대로 써요.</p>
+{% if errors %}<div class="flash error" role="alert">{% for e in errors %}{{ e }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+<form method="post" action="/reading">
+  <section class="panel">
+    <div class="field"><label for="title">제목 <span class="hint">선택</span></label><input type="text" id="title" name="title" value="{{ form.title or '' }}" placeholder="예: 중2 비상 3과 구조 독해"></div>
+    <div class="field"><label>수준</label>
+      <div class="lv-pick">{% for k, v in spec.LEVELS.items() %}
+        <label><input type="radio" name="level" value="{{ k }}" {% if form.level == k %}checked{% endif %}>
+          <b>{{ v.name }}</b> <span class="muted small">{{ v.who }}</span><br><span class="small muted">{{ v.desc }}</span></label>
+      {% endfor %}</div></div>
+    <p class="small muted" style="margin:0">권장 길이 — 초등: 문장 5~8개 / 중등: 120~200단어 / 고등: 모의고사 한 지문. 원래 문항이 있으면 고등은 지문만 넣어도 돼요(요약문·서술형은 AI가 만들어요).</p>
+  </section>
+  <div id="passages">
+    {% for r in form.passages %}
+    <section class="panel passage-card">
+      <div class="panel-head"><h2>지문 <span data-num>{{ loop.index }}</span></h2><button class="linklike small" type="button" data-remove>이 지문 빼기</button></div>
+      <div class="field"><label>제목 <span class="hint">선택 · 예: 3과 본문, 모의고사 31번</span></label><input type="text" name="p_title" value="{{ r.title or '' }}"></div>
+      <div class="field"><label>영어 지문</label><textarea name="p_text" rows="7">{{ r.text or '' }}</textarea></div>
+    </section>
+    {% endfor %}
+  </div>
+  <p><button class="btn ghost" type="button" id="add-passage">지문 추가</button> <span class="small muted" id="count-note"></span></p>
+  <button class="btn" type="submit">워크시트 만들기</button>
+</form>
+<style>.lv-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}.lv-pick label{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;font-weight:400}.lv-pick label:has(input:checked){border-color:var(--brand);background:var(--fill)}.lv-pick input{width:auto;margin:0 6px 0 0}</style>
+<script>
+  const MAX = {{ spec.MAX_PASSAGES }}, box = document.getElementById("passages"), addBtn = document.getElementById("add-passage");
+  function renumber() { const cards = box.querySelectorAll(".passage-card");
+    cards.forEach((c, i) => { c.querySelector("[data-num]").textContent = i + 1; c.querySelector("[data-remove]").hidden = cards.length === 1; });
+    addBtn.disabled = cards.length >= MAX; document.getElementById("count-note").textContent = `${cards.length} / ${MAX}개`; }
+  addBtn.addEventListener("click", () => { const c = box.querySelector(".passage-card").cloneNode(true); c.querySelectorAll("input, textarea").forEach(e => e.value = ""); box.appendChild(c); renumber(); c.querySelector("textarea").focus(); });
+  box.addEventListener("click", (e) => { if (e.target.closest("[data-remove]")) { e.target.closest(".passage-card").remove(); renumber(); } });
+  renumber();
+</script>
+{% endblock %}

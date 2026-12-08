@@ -112,6 +112,8 @@ def fake_generate(prompt: str, *, system: str | None = None, json_mode: bool = F
         ids = ["u59", "u55"] if any(w in t for w in ("energy", "climate", "carbon", "ecosystem")) else ["u44", "u48"]
         return json.dumps({"topic": "가짜 주제", "links": [{"id": i, "fit": "높음" if k == 0 else "보통", "reason": "지문의 내용이 이 단원 개념과 이어져요 (가짜 답).",
                                                          "terms": ["지속가능성"]} for k, i in enumerate(ids)]}, ensure_ascii=False)
+    if system and "미래샘 영어연구소 양식" in system:
+        return _reading(prompt)
     if system and "기출 분석 카드뉴스" in system:
         return _insight(prompt)
     if system and "직전대비" in system:
@@ -486,3 +488,32 @@ def _insight(prompt: str) -> dict:
                      "rows": [{"k": "선택형 수", "real": "24문항", "ours": "20문항"}, {"k": "적용형", "real": "2문항", "ours": "—"},
                               {"k": "영어 설명 서술", "real": "1문항 (10점)", "ours": "—"}],
                      "plan": ["[가짜] 표·자료 적용형 문항을 모의고사에 넣기", "[가짜] 영어로 설명하는 서술형 연습", "[가짜] 문장 단위 어법 판단 훈련"]}}
+
+
+def _reading(prompt: str) -> dict:
+    sents = re.findall(r"^\[(\d+)\] (.+)$", prompt, re.M)
+    S = {int(n): t for n, t in sents}
+    def words(n):
+        return S[n].split()
+    if "초등 끊어 읽기" in prompt:
+        items = []
+        for n in list(S)[:7]:
+            w = words(n)
+            ch = [" ".join(w[:2]), " ".join(w[2:])] if len(w) > 3 else [" ".join(w)]
+            items.append({"n": n, "chunks": ch, "ko": ["[가짜] 앞 덩어리", "[가짜] 뒤 덩어리"][:len(ch)], "subj": [w[0]], "verbs": [w[1]] if len(w) > 1 else [],
+                          "q": "누가?", "a": "[가짜] " + w[0], "alt": "", "short": len(ch) == 1})
+        n1 = list(S)[0]
+        return {"items": items, "mine": [{"n": n1, "src": S[n1], "ex": ["[가짜] 바꾼 문장 1", "[가짜] 바꾼 문장 2"]}]}
+    ns = list(S)
+    if "중등(중2~3) 구조 독해" in prompt:
+        return {"long": [{"n": n, "verb": words(n)[1], "subj": words(n)[0], "mods": [" ".join(words(n)[-3:])], "struct": "[가짜] 주어 — 동사 — 나머지", "ko": "[가짜] 앞에서부터 / 끊은 / 해석"} for n in ns[:3]],
+                "topic": {"n": ns[-1], "ko": "[가짜] 주제"}, "connectors": [{"word": words(ns[1])[0], "n": ns[1], "role": "반전"}],
+                "refs": [{"word": words(ns[2])[0], "n": ns[2], "target": "[가짜] 앞 문장의 말", "ko": "[가짜]"}],
+                "flow": {"claim": "[가짜] 주장", "reason": "[가짜] 이유", "example": "[가짜] 예시"},
+                "grammar": [{"n": n, "where": " ".join(words(n)[:3]), "function": "[가짜] 하는 일", "name": "[가짜] 문법", "test": "[가짜] 시험 포인트", "ex": ["[fake] ex 1", "[fake] ex 2"]} for n in ns[:2]]}
+    return {"topic": {"n": ns[0], "ko": "[가짜] 주제"}, "develop": "통념→반박",
+            "clues": [{"kind": "연결어", "expr": words(n)[0], "n": n, "link": "[가짜] 앞 문장과 이어짐"} for n in ns[1:5]],
+            "summary_q": {"text": "[fake] People are more (A) ____ when they have (B) ____ options.", "a": "satisfied", "b": "fewer", "basis": ns[-2:]},
+            "para": [{"src": "[가짜] 지문 표현", "dst": "[가짜] 바꾼 표현"}],
+            "summary": ["[fake] One-sentence summary model answer number one goes here for testing."],
+            "rewrite": [{"n": ns[-1], "task": "[가짜] 조건", "answer": "[fake] rewritten sentence.", "points": "[가짜] 어순"}]}
