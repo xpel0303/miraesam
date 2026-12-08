@@ -14,7 +14,7 @@ LEVELS = {
     "elem": {"name": "초등 끊어 읽기", "who": "초등 고학년~중1", "title": "끊어 읽기 워크시트",
              "desc": "끊어 읽기 표시지 · 주어·동사 찾기 + 확인 질문 · 내 문장 만들기"},
     "mid": {"name": "중등 구조 독해", "who": "중2~3", "title": "구조 독해 워크시트",
-            "desc": "긴 문장 쪼개 읽기 · 글의 뼈대 찾기(고르기) · 한 줄 요약 완성 · 문법 한 가지"},
+            "desc": "긴 문장 쪼개 읽기 · 글의 뼈대 찾기(고르기) · 지문 도식화 · 문법 한 가지"},
     "high": {"name": "고등 논리 독해", "who": "고1~3", "title": "논리 독해 워크시트",
              "desc": "글 흐름·논리 단서 · 근거 찾기 + 패러프레이즈 · 한 문장 요약 · 서술형 변환"},
 }
@@ -56,7 +56,8 @@ def prompt(level: str, text: str) -> str:
  "topic": {"n": 주제문 번호, "choices": [번호, 번호, 번호], "ko": "주제 한 줄(쉬운 우리말)"},   // choices 에 정답 포함 3개
  "connectors": [{"word": "지문에 있는 연결어", "n": 번호, "role": "반전|예시|결론|추가"}],   // 2~3개 (없으면 빈 배열)
  "refs": [{"word": "지시어(지문 그대로, 예: this belief, it)", "n": 번호, "choices": ["가리키는 말 후보 3개 (지문 표현 그대로)"], "answer": 정답 위치 0|1|2, "ko": "우리말 뜻"}],   // 2개
- "summary": {"text": "지문 한 줄 요약 우리말, 빈칸 두 곳은 (A) (B)로", "a": "(A) 정답 낱말", "b": "(B) 정답 낱말", "bank": ["정답 2개 + 헷갈리는 오답 2개, 우리말 낱말"]},
+ "map": {"nodes": [{"tag": "통념|주장|문제|원인|이유|예시|결과|해결|대조|결론", "text": "그 단계 핵심을 짧은 우리말로 (15자 안팎)", "key": "핵심 개념 영어 1~3단어 (지문 그대로)", "n": 문장번호}],
+         "links": ["노드 사이 화살표 이름: 반박|이유|예시|그래서|대조|해결 — 노드 수보다 1개 적게"]},   // 지문 도식화: 긴 지문 → 핵심 개념 → 개념 간 관계 → 화살표 흐름, 노드 4~6개, 글 순서대로
  "grammar": [{"n": 번호, "where": "지문 속 해당 부분(그대로)", "name": "문법 이름", "easy": "중학생이 바로 아는 설명 1~2줄 (이걸 알면 해석이 어떻게 쉬워지는지)",
               "q": "연습 문장 1개, 고를 자리를 [A / B] 로 (예: People who [live / lives] here are kind.)", "answer": "정답 낱말"}]   // 1~2개, 내신 단골(수일치·능수동·what/that·-ing/p.p.·to부정사/동명사) 우선
 }"""
@@ -151,6 +152,12 @@ def clean(level: str, raw, text: str) -> dict:
             if k and _in(r.get("word"), sents[k - 1]) and len(cs) == 3 and 0 <= a < 3:
                 refs.append({"word": _s(r.get("word"), 40), "n": k, "choices": cs, "answer": a, "ko": _s(r.get("ko"), 60)})
         out["refs"] = refs[:2]
+        mp = raw.get("map") or {}
+        nodes = [{"tag": _s(x.get("tag"), 4), "text": _s(x.get("text"), 30), "key": _s(x.get("key"), 30) if _in(x.get("key"), text) else "",
+                  "n": _num(x.get("n"), n)} for x in mp.get("nodes") or [] if isinstance(x, dict) and _s(x.get("text"))][:6]
+        links = [_s(x, 6) for x in mp.get("links") or []][:max(0, len(nodes) - 1)]
+        links += [""] * (len(nodes) - 1 - len(links))
+        out["map"] = {"nodes": nodes, "links": links, "blank": [i for i in range(len(nodes)) if i % 2 == 1]} if len(nodes) >= 3 else None
         sm = raw.get("summary") or {}
         bank = [_s(b, 20) for b in sm.get("bank") or [] if _s(b)][:4]
         ok = sm.get("text") and "(A)" in sm["text"] and "(B)" in sm["text"] and _s(sm.get("a")) in bank and _s(sm.get("b")) in bank

@@ -513,7 +513,8 @@ def _reading(prompt: str) -> dict:
                 "topic": {"n": ns[-1], "choices": [ns[0], ns[1], ns[-1]], "ko": "[가짜] 주제"},
                 "connectors": [{"word": words(ns[1])[0], "n": ns[1], "role": "반전"}],
                 "refs": [{"word": words(ns[2])[0], "n": ns[2], "choices": ["[가짜] 하나", "[가짜] 둘", "[가짜] 셋"], "answer": 1, "ko": "[가짜] 뜻"}],
-                "summary": {"text": "[가짜] 잠은 (A)이 아니라 (B)의 일부다.", "a": "낭비", "b": "학습", "bank": ["낭비", "학습", "운동", "휴식"]},
+                "map": {"nodes": [{"tag": t, "text": f"[가짜] {t} 핵심", "key": "", "n": ns[min(i, len(ns) - 1)]} for i, t in enumerate(["통념", "주장", "이유", "예시", "결론"])],
+                        "links": ["반박", "이유", "예시", "그래서"]},
                 "grammar": [{"n": ns[0], "where": " ".join(words(ns[0])[:3]), "name": "[가짜] 문법", "easy": "[가짜] 쉬운 설명", "q": "People who [live / lives] here are kind.", "answer": "live"}]}
     return {"topic": {"n": ns[0], "ko": "[가짜] 주제"}, "develop": "통념→반박",
             "clues": [{"kind": "연결어", "expr": words(n)[0], "n": n, "link": "[가짜] 앞 문장과 이어짐"} for n in ns[1:5]],
