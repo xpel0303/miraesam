@@ -85,9 +85,9 @@ tr { break-inside: avoid; }
 
 {% if level == "mid" and d.v == 2 %}
 <h2>STEP 1 · 긴 문장 쪼개 읽기</h2>
-<p class="dir">진짜 동사는 동그라미 쳐 놨어요. <b>주어에 밑줄</b>만 긋고, 덩어리 아래 칸에 <b>앞에서부터</b> 뜻을 써요.</p>
+<p class="dir"><b>진짜 동사에 동그라미</b>, <b>주어에 밑줄</b>을 하고, 덩어리 아래 칸에 <b>앞에서부터</b> 뜻을 써요.</p>
 {% for l in d.long %}<div class="box"><div class="en">{{ spec.NUM[l.n - 1] }}</div>
-<table class="ck"><tr>{% for c in l.chunks %}<td class="e">{% if key %}{{ spec.mark(c, [l.subj] if l.subj else [], [l.verb])|safe }}{% else %}{{ spec.mark(c, [], [l.verb])|safe }}{% endif %}</td>{% endfor %}</tr>
+<table class="ck"><tr>{% for c in l.chunks %}<td class="e">{% if key %}{{ spec.mark(c, [l.subj] if l.subj else [], [l.verb])|safe }}{% else %}{{ c }}{% endif %}</td>{% endfor %}</tr>
 <tr>{% for k in l.ko %}{% if key %}<td><span class="a">{{ k }}</span></td>{% else %}<td class="b"></td>{% endif %}{% endfor %}</tr></table></div>{% endfor %}
 
 <h2>STEP 2 · 글의 뼈대 찾기</h2>
