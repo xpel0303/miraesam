@@ -506,11 +506,15 @@ def _reading(prompt: str) -> dict:
         return {"items": items, "mine": [{"n": n1, "src": S[n1], "ex": ["[가짜] 바꾼 문장 1", "[가짜] 바꾼 문장 2"]}]}
     ns = list(S)
     if "중등(중2~3) 구조 독해" in prompt:
-        return {"long": [{"n": n, "verb": words(n)[1], "subj": words(n)[0], "mods": [" ".join(words(n)[-3:])], "struct": "[가짜] 주어 — 동사 — 나머지", "ko": "[가짜] 앞에서부터 / 끊은 / 해석"} for n in ns[:3]],
-                "topic": {"n": ns[-1], "ko": "[가짜] 주제"}, "connectors": [{"word": words(ns[1])[0], "n": ns[1], "role": "반전"}],
-                "refs": [{"word": words(ns[2])[0], "n": ns[2], "target": "[가짜] 앞 문장의 말", "ko": "[가짜]"}],
-                "flow": {"claim": "[가짜] 주장", "reason": "[가짜] 이유", "example": "[가짜] 예시"},
-                "grammar": [{"n": n, "where": " ".join(words(n)[:3]), "function": "[가짜] 하는 일", "name": "[가짜] 문법", "test": "[가짜] 시험 포인트", "ex": ["[fake] ex 1", "[fake] ex 2"]} for n in ns[:2]]}
+        def half(n):
+            w = words(n)
+            return [" ".join(w[:2]), " ".join(w[2:])]
+        return {"long": [{"n": n, "chunks": half(n), "ko": ["[가짜] 앞", "[가짜] 뒤"], "subj": words(n)[0], "verb": words(n)[1]} for n in ns[:2]],
+                "topic": {"n": ns[-1], "choices": [ns[0], ns[1], ns[-1]], "ko": "[가짜] 주제"},
+                "connectors": [{"word": words(ns[1])[0], "n": ns[1], "role": "반전"}],
+                "refs": [{"word": words(ns[2])[0], "n": ns[2], "choices": ["[가짜] 하나", "[가짜] 둘", "[가짜] 셋"], "answer": 1, "ko": "[가짜] 뜻"}],
+                "summary": {"text": "[가짜] 잠은 (A)이 아니라 (B)의 일부다.", "a": "낭비", "b": "학습", "bank": ["낭비", "학습", "운동", "휴식"]},
+                "grammar": [{"n": ns[0], "where": " ".join(words(ns[0])[:3]), "name": "[가짜] 문법", "easy": "[가짜] 쉬운 설명", "q": "People who [live / lives] here are kind.", "answer": "live"}]}
     return {"topic": {"n": ns[0], "ko": "[가짜] 주제"}, "develop": "통념→반박",
             "clues": [{"kind": "연결어", "expr": words(n)[0], "n": n, "link": "[가짜] 앞 문장과 이어짐"} for n in ns[1:5]],
             "summary_q": {"text": "[fake] People are more (A) ____ when they have (B) ____ options.", "a": "satisfied", "b": "fewer", "basis": ns[-2:]},

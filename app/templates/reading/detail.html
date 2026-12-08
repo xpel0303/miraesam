@@ -20,6 +20,7 @@
   {% if p.warnings %}<div class="flash small">{{ p.warnings|join(" / ") }}</div>{% endif %}
   {% if p.status == "done" and d %}<p class="small muted" style="margin:0">
     {% if d.level == "elem" %}끊어 읽기 문장 {{ d["items"]|length }}개 · 내 문장 만들기 {{ d.mine|length }}개
+    {% elif d.level == "mid" and d.v == 2 %}긴 문장 {{ d.long|length }}개 · 주제문 {{ spec.NUM[d.topic.n - 1] if d.topic.n else "-" }} · 연결어 {{ d.connectors|length }} · 지시어 {{ d.refs|length }} · 요약 {{ "있음" if d.summary else "없음" }} · 문법: {{ d.grammar|map(attribute="name")|join(", ") }}
     {% elif d.level == "mid" %}긴 문장 {{ d.long|length }}개 · 주제문 {{ spec.NUM[d.topic.n - 1] if d.topic.n else "-" }} · 연결어 {{ d.connectors|length }} · 지시어 {{ d.refs|length }} · 문법 노트: {{ d.grammar|map(attribute="name")|join(", ") }}
     {% else %}주제문 {{ spec.NUM[d.topic.n - 1] if d.topic.n else "-" }} · {{ d.develop }} · 논리 단서 {{ d.clues|length }} · 패러프레이즈 {{ d.para|length }} · 서술형 {{ d.rewrite|length }}{% endif %}</p>{% endif %}
   {% if not busy and p.status in ("done", "failed") %}
