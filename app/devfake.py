@@ -503,7 +503,8 @@ def _reading(prompt: str) -> dict:
             items.append({"n": n, "chunks": ch, "ko": ["[가짜] 앞 덩어리", "[가짜] 뒤 덩어리"][:len(ch)], "subj": [w[0]], "verbs": [w[1]] if len(w) > 1 else [],
                           "q": "누가?", "a": "[가짜] " + w[0], "alt": "", "short": len(ch) == 1})
         n1 = list(S)[0]
-        return {"items": items, "mine": [{"n": n1, "src": S[n1], "ex": ["[가짜] 바꾼 문장 1", "[가짜] 바꾼 문장 2"]}]}
+        return {"items": items, "mine": [{"n": n1, "src": S[n1], "ex": ["[가짜] 바꾼 문장 1", "[가짜] 바꾼 문장 2"]}],
+                "map": {"nodes": [{"tag": t, "text": f"[가짜] {t}", "key": "", "n": n1} for t in ["누가", "무엇을", "왜", "결과"]], "links": ["그래서", "왜냐하면", "그래서"]}}
     ns = list(S)
     if "중등(중2~3) 구조 독해" in prompt:
         def half(n):
@@ -521,4 +522,5 @@ def _reading(prompt: str) -> dict:
             "summary_q": {"text": "[fake] People are more (A) ____ when they have (B) ____ options.", "a": "satisfied", "b": "fewer", "basis": ns[-2:]},
             "para": [{"src": "[가짜] 지문 표현", "dst": "[가짜] 바꾼 표현"}],
             "summary": ["[fake] One-sentence summary model answer number one goes here for testing."],
-            "rewrite": [{"n": ns[-1], "task": "[가짜] 조건", "answer": "[fake] rewritten sentence.", "points": "[가짜] 어순"}]}
+            "rewrite": [{"n": ns[-1], "task": "[가짜] 조건", "answer": "[fake] rewritten sentence.", "points": "[가짜] 어순"}],
+            "map": {"nodes": [{"tag": t, "text": f"[가짜] {t} 핵심", "key": "", "n": ns[0]} for t in ["통념", "주장", "근거", "예시", "결론"]], "links": ["반박", "근거", "예시", "그래서"]}}

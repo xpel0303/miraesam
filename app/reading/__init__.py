@@ -12,11 +12,11 @@ NUM = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔�
 
 LEVELS = {
     "elem": {"name": "초등 끊어 읽기", "who": "초등 고학년~중1", "title": "끊어 읽기 워크시트",
-             "desc": "끊어 읽기 표시지 · 주어·동사 찾기 + 확인 질문 · 내 문장 만들기"},
+             "desc": "끊어 읽기 표시지 · 주어·동사 찾기 + 확인 질문 · 그림으로 정리하기 · 내 문장 만들기"},
     "mid": {"name": "중등 구조 독해", "who": "중2~3", "title": "구조 독해 워크시트",
             "desc": "긴 문장 쪼개 읽기 · 글의 뼈대 찾기(고르기) · 지문 도식화 · 문법 한 가지"},
     "high": {"name": "고등 논리 독해", "who": "고1~3", "title": "논리 독해 워크시트",
-             "desc": "글 흐름·논리 단서 · 근거 찾기 + 패러프레이즈 · 한 문장 요약 · 서술형 변환"},
+             "desc": "글 흐름·논리 단서 · 지문 도식화 · 근거 찾기 + 패러프레이즈 · 한 문장 요약 · 서술형 변환"},
 }
 
 CUT_RULES = ["주어가 길면 동사 앞에서 끊어요", "전치사(in, on, to, after…) 앞에서 끊어요", "to + 동사원형 앞에서 끊어요",
@@ -47,7 +47,9 @@ def prompt(level: str, text: str) -> str:
  "items": [{"n": 문장번호, "chunks": ["My brother", "goes", "to the library", "after school."], "ko": ["내 남동생은", "간다", "도서관에", "방과 후에"],
             "subj": ["주어(문장에 있는 그대로)"], "verbs": ["동사(문장에 있는 그대로)"], "q": "누가?/뭘 했어?/어디서·언제? 중 하나로 확인 질문", "a": "짧은 답",
             "alt": "끊는 자리가 2가지 가능하면 다른 정답을 / 로 (없으면 빈 문자열)", "short": 짧아서 안 끊는 문장이면 true}],
- "mine": [{"n": 문장번호, "src": "덩어리를 / 로 나눈 원래 문장", "ex": ["덩어리 하나만 바꾼 모범 문장 1", "모범 문장 2"]}]   // 2~3개
+ "map": {"nodes": [{"tag": "누가|언제|어디서|무엇을|왜|처음|가운데|끝|결과", "text": "아주 쉬운 우리말 한 토막 (12자 안팎)", "key": "핵심 영어 낱말 1~2개 (지문 그대로)", "n": 문장번호}],
+         "links": ["화살표 이름: 그래서|그런데|왜냐하면|그다음 — 상자 수보다 1개 적게"]},   // 이야기·내용 그림 정리, 상자 3~4개, 글 순서대로
+ "mine": [{"n": 문장번호, "src": "덩어리를 / 로 나눈 원래 문장", "ex": ["덩어리 하나만 바꾼 모범 문장 1", "모범 문장 2"]}]   // 2개
 }"""
     if level == "mid":
         return head + """중등(중2~3) 구조 독해 워크시트입니다. 아이들이 '쓰기'보다 '고르기·표시하기'로 풀 수 있게, 쉽고 짧게 만듭니다. 다음 JSON 을 채우세요.
@@ -68,6 +70,8 @@ def prompt(level: str, text: str) -> str:
  "summary_q": {"text": "지문 요약문 (A)와 (B) 두 빈칸 포함, 영어", "a": "(A) 정답 단어", "b": "(B) 정답 단어", "basis": [근거 문장 번호]},
  "para": [{"src": "지문 표현(번호)", "dst": "요약문·바꿔 쓴 표현"}],   // 3~5개
  "summary": ["영어 한 문장 요약 모범 1 (15~25단어, 지문 어구 4단어 이상 그대로 쓰지 않기)", "모범 2"],
+ "map": {"nodes": [{"tag": "통념|주장|문제|원인|근거|예시|반론|결과|해결|대조|결론", "text": "그 단계 핵심을 짧은 우리말로 (18자 안팎)", "key": "핵심 개념 영어 (지문 그대로)", "n": 문장번호}],
+         "links": ["화살표 이름: 반박|근거|예시|그래서|대조|해결|부연 — 상자 수보다 1개 적게"]},   // 지문 도식화(논리 흐름), 상자 5~7개, 글 순서대로
  "rewrite": [{"n": 번호, "task": "조건 (학교 서술형처럼: 무엇으로 시작, 몇 단어, 주어진 단어)", "answer": "정답 문장", "points": "채점 포인트(어순·수일치·동사 형태)"}]   // 2개, 특수 구문(도치·강조·분사구문·가주어·관계사)
 }"""
 
@@ -113,6 +117,7 @@ def clean(level: str, raw, text: str) -> dict:
             if len(items) >= 8:
                 break
         out["items"] = items
+        out["map"] = clean_map(level, raw, text, n)
         out["mine"] = [{"n": _num(m.get("n"), n), "src": _s(m.get("src"), 200), "ex": [_s(x, 160) for x in (m.get("ex") or [])][:2]}
                        for m in (raw.get("mine") or []) if isinstance(m, dict) and _num(m.get("n"), n)][:3]
         return out
@@ -152,12 +157,7 @@ def clean(level: str, raw, text: str) -> dict:
             if k and _in(r.get("word"), sents[k - 1]) and len(cs) == 3 and 0 <= a < 3:
                 refs.append({"word": _s(r.get("word"), 40), "n": k, "choices": cs, "answer": a, "ko": _s(r.get("ko"), 60)})
         out["refs"] = refs[:2]
-        mp = raw.get("map") or {}
-        nodes = [{"tag": _s(x.get("tag"), 4), "text": _s(x.get("text"), 30), "key": _s(x.get("key"), 30) if _in(x.get("key"), text) else "",
-                  "n": _num(x.get("n"), n)} for x in mp.get("nodes") or [] if isinstance(x, dict) and _s(x.get("text"))][:6]
-        links = [_s(x, 6) for x in mp.get("links") or []][:max(0, len(nodes) - 1)]
-        links += [""] * (len(nodes) - 1 - len(links))
-        out["map"] = {"nodes": nodes, "links": links, "blank": [i for i in range(len(nodes)) if i % 2 == 1]} if len(nodes) >= 3 else None
+        out["map"] = clean_map(level, raw, text, n)
         sm = raw.get("summary") or {}
         bank = [_s(b, 20) for b in sm.get("bank") or [] if _s(b)][:4]
         ok = sm.get("text") and "(A)" in sm["text"] and "(B)" in sm["text"] and _s(sm.get("a")) in bank and _s(sm.get("b")) in bank
@@ -177,10 +177,28 @@ def clean(level: str, raw, text: str) -> dict:
                         "basis": [x for x in (_num(b, n) for b in (sq.get("basis") or [])) if x]} if sq.get("text") else None
     out["para"] = [{"src": _s(p.get("src"), 140), "dst": _s(p.get("dst"), 140)} for p in raw.get("para") or [] if p.get("src")][:5]
     out["summary"] = [_s(x, 300) for x in raw.get("summary") or []][:2]
+    out["map"] = clean_map(level, raw, text, n)
     out["rewrite"] = [{"n": _num(r.get("n"), n), "src": sents[_num(r.get("n"), n) - 1], "task": _s(r.get("task"), 160),
                        "answer": _s(r.get("answer"), 300), "points": _s(r.get("points"), 200)}
                       for r in raw.get("rewrite") or [] if _num(r.get("n"), n) and r.get("answer")][:2]
     return out
+
+
+MAP_MAX = {"elem": 4, "mid": 6, "high": 7}
+
+
+def clean_map(level: str, raw, text: str, n: int) -> dict | None:
+    """지문 도식화: 상자(tag·text·key·n) + 화살표 이름. 학생용 빈 칸은 수준별로 (초등·중등 하나 걸러, 고등 처음·끝 빼고 다)."""
+    mp = raw.get("map") if isinstance(raw, dict) else None
+    mp = mp if isinstance(mp, dict) else {}
+    nodes = [{"tag": _s(x.get("tag"), 5), "text": _s(x.get("text"), 32), "key": _s(x.get("key"), 30) if _in(x.get("key"), text) else "",
+              "n": _num(x.get("n"), n)} for x in mp.get("nodes") or [] if isinstance(x, dict) and _s(x.get("text"))][:MAP_MAX.get(level, 6)]
+    if len(nodes) < 3:
+        return None
+    links = [_s(x, 6) for x in mp.get("links") or []][:len(nodes) - 1]
+    links += [""] * (len(nodes) - 1 - len(links))
+    blank = list(range(1, len(nodes) - 1)) if level == "high" else [i for i in range(len(nodes)) if i % 2 == 1]
+    return {"nodes": nodes, "links": links, "blank": blank, "bank": sorted(nodes[i]["text"] for i in blank)}  # 보기는 가나다순 (순서 힌트 안 주게)
 
 
 def enough(d: dict) -> bool:
