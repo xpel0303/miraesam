@@ -188,7 +188,7 @@ MAP_MAX = {"elem": 4, "mid": 6, "high": 7}
 
 
 def clean_map(level: str, raw, text: str, n: int) -> dict | None:
-    """지문 도식화: 상자(tag·text·key·n) + 화살표 이름. 학생용 빈 칸은 수준별로 (초등·중등 하나 걸러, 고등 처음·끝 빼고 다)."""
+    """지문 도식화: 상자(tag·text·key·n) + 화살표 이름. 학생용은 첫 상자만 보여 주고 나머지는 다 빈 칸 (원장님 12/9)."""
     mp = raw.get("map") if isinstance(raw, dict) else None
     mp = mp if isinstance(mp, dict) else {}
     nodes = [{"tag": _s(x.get("tag"), 5), "text": _s(x.get("text"), 32), "key": _s(x.get("key"), 30) if _in(x.get("key"), text) else "",
@@ -197,7 +197,7 @@ def clean_map(level: str, raw, text: str, n: int) -> dict | None:
         return None
     links = [_s(x, 6) for x in mp.get("links") or []][:len(nodes) - 1]
     links += [""] * (len(nodes) - 1 - len(links))
-    blank = list(range(1, len(nodes) - 1)) if level == "high" else [i for i in range(len(nodes)) if i % 2 == 1]
+    blank = list(range(1, len(nodes)))
     return {"nodes": nodes, "links": links, "blank": blank, "bank": sorted(nodes[i]["text"] for i in blank)}  # 보기는 가나다순 (순서 힌트 안 주게)
 
 

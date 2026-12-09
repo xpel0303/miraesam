@@ -54,12 +54,15 @@ tr { break-inside: avoid; }
 .ul { display: inline-block; width: 70pt; border-bottom: 0.8pt solid #333; }
 .tagn { font-size: 0.8em; background: #1B2A5C; color: #fff; border-radius: 3pt; padding: 0 6pt; margin-left: 4pt; }
 .map { margin: 2pt 0 6pt; break-inside: avoid; }
-.nd { border: 1pt solid #9aa0b4; border-radius: 6pt; padding: 5pt 9pt; display: flex; align-items: center; gap: 7pt; width: 78%; margin: 0 auto; background: #fff; }
+.nd { border: 1pt solid #9aa0b4; border-radius: 6pt; padding: 5pt 9pt; display: flex; align-items: center; gap: 7pt; width: 90%; margin: 0 auto; background: #fff; }
 .nd .tg { flex: none; font-size: 0.78em; font-weight: 800; color: #fff; background: #1B2A5C; border-radius: 3pt; padding: 0 6pt; }
 .nd .tx { font-weight: 700; } .nd .ky { color: #3E5BB0; font-size: 0.88em; } .nd .nn { margin-left: auto; color: #888; font-size: 0.85em; }
 .nd.tg-통념 .tg, .nd.tg-문제 .tg, .nd.tg-대조 .tg { background: #8A8FA3; } .nd.tg-주장 .tg, .nd.tg-결론 .tg { background: #E07A1F; }
 .nd.tg-주장, .nd.tg-결론, .nd.tg-끝, .nd.tg-결과 { border: 1.6pt solid #E07A1F; background: #FFF6EC; }
 .nd.tg-끝 .tg, .nd.tg-결과 .tg { background: #E07A1F; } .nd.tg-반론 .tg { background: #8A8FA3; }
+.nd.wr { min-height: 15mm; align-items: flex-end; padding: 6pt 10pt 7pt; }
+.nd.wr .tg { align-self: center; } .nd.wr .nn { align-self: center; }
+.nd .wl { flex: 1; border-bottom: 0.8pt solid #555; height: 10mm; margin: 0 4pt; }
 .ar { text-align: center; color: #1B2A5C; font-size: 0.9em; margin: 1pt 0; } .ar b { font-size: 0.85em; color: #555; }
 .tip { background: #FFF6EC; border-radius: 4pt; padding: 3pt 8pt; margin-top: 3pt; font-size: 0.92em; }
 </style></head><body>
@@ -67,12 +70,14 @@ tr { break-inside: avoid; }
 {% set key = part == "key" %}
 {% macro blank(v, cls="b") %}{% if key %}<td><span class="a">{{ v }}</span></td>{% else %}<td class="{{ cls }}"></td>{% endif %}{% endmacro %}
 {% macro diagram(M, how) %}
+{# 처음 상자만 보여 주고 나머지는 모두 학생이 채움 (원장님 12/9). 예전에 저장된 blank·bank 대신 여기서 다시 셈 #}
+{% set BL = range(1, M.nodes|length)|list %}
 <p class="dir">{{ how }}</p>
-{% if not key %}<div class="bank" style="margin-bottom:5pt">{% for t in (M.bank or (M.blank|map("string")|list)) %}<span>{{ t if M.bank else M.nodes[t|int].text }}</span>{% endfor %}</div>{% endif %}
-<div class="map">{% for x in M.nodes %}
-  <div class="nd tg-{{ x.tag }}"><span class="tg">{{ x.tag }}</span>
-    {% if key or loop.index0 not in M.blank %}<span class="tx">{{ x.text }}</span>{% if x.key %} <span class="ky">{{ x.key }}</span>{% endif %}
-    {% else %}<span class="ul" style="width:150pt"></span>{% endif %}{% if x.n %} <span class="nn">{{ spec.NUM[x.n - 1] }}</span>{% endif %}</div>
+{% if not key %}<div class="bank" style="margin-bottom:5pt">{% for t in (M.nodes[1:]|map(attribute="text")|sort) %}<span>{{ t }}</span>{% endfor %}</div>{% endif %}
+<div class="map">{% for x in M.nodes %}{% set open = not key and loop.index0 in BL %}
+  <div class="nd tg-{{ x.tag }}{% if open %} wr{% endif %}"><span class="tg">{{ x.tag }}</span>
+    {% if not open %}<span class="tx">{{ x.text }}</span>{% if x.key %} <span class="ky">{{ x.key }}</span>{% endif %}
+    {% else %}<span class="wl"></span>{% endif %}{% if x.n %} <span class="nn">{{ spec.NUM[x.n - 1] }}</span>{% endif %}</div>
   {% if not loop.last %}<div class="ar">↓ <b>{{ M.links[loop.index0] }}</b></div>{% endif %}
 {% endfor %}</div>{% endmacro %}
 {% for it in items %}{% set d = it.d %}{% set S = d.sentences %}
@@ -91,7 +96,7 @@ tr { break-inside: avoid; }
 {% for x in d["items"] %}<div class="q"><div class="en">{{ loop.index }}. {% if key %}{{ spec.mark(x.text, x.subj, x.verbs)|safe }}{% else %}{{ x.text }}{% endif %}</div>
   <div style="font-size:0.9em">Q. {{ x.q }} {% if key %}<span class="a">{{ x.a }}</span>{% endif %}</div>{% if not key %}<div class="ln s"></div>{% endif %}</div>{% endfor %}
 {% if d.map %}<h2>③ 그림으로 정리하기</h2>
-{{ diagram(d.map, "글 내용을 순서대로 정리했어요. 빈 칸에 알맞은 말을 보기에서 골라 써요.") }}{% endif %}
+{{ diagram(d.map, "글 내용을 순서대로 정리했어요. 첫 칸만 있어요. 나머지 빈 칸에 알맞은 말을 보기에서 골라 써요.") }}{% endif %}
 {% if d.mine %}<h2>{{ "④" if d.map else "③" }} 내 문장 만들기</h2>
 <p class="dir">덩어리 하나만 바꿔서 내 문장을 써요.</p>
 <div class="ex">예) I saw a dog / running in the park. → I saw a cat / sleeping on the sofa.</div>
@@ -121,7 +126,7 @@ tr { break-inside: avoid; }
   {% if key and r.ko %}<div class="a">→ {{ r.ko }}</div>{% endif %}</div>{% endfor %}
 
 {% if d.map %}<h2>STEP 3 · 지문 도식화</h2>
-{{ diagram(d.map, "글의 흐름을 화살표로 정리했어요. 빈 상자에 들어갈 말을 보기에서 골라 쓰세요.") }}
+{{ diagram(d.map, "글의 흐름을 화살표로 정리했어요. 첫 상자만 주어졌어요. 나머지 빈 상자에 들어갈 말을 보기에서 골라 쓰세요.") }}
 {% elif d.summary %}<h2>STEP 3 · 한 줄 요약 완성</h2>
 <p class="dir">보기에서 골라 (A), (B)에 쓰세요.</p>
 <div class="box"><div class="bank">{% for b in d.summary.bank %}<span>{{ b }}</span>{% endfor %}</div>
@@ -158,7 +163,7 @@ tr { break-inside: avoid; }
 {% if d.clues %}<table><tr><th style="width:15%">단서 종류</th><th style="width:33%">표현 (문장)</th><th>몇 번 문장과 이어지나</th></tr>
 {% for c in d.clues %}<tr><td>{{ c.kind }}</td><td>{{ c.expr }} ({{ spec.NUM[c.n - 1] }})</td>{{ blank(c.link) }}</tr>{% endfor %}</table>{% endif %}
 {% if d.map %}<h2>지문 도식화</h2>
-{{ diagram(d.map, "글의 논리 흐름을 도식으로 정리해요. 처음과 끝만 주어졌어요. 빈 상자를 보기에서 골라 흐름에 맞게 채우세요.") }}{% endif %}
+{{ diagram(d.map, "글의 논리 흐름을 도식으로 정리해요. 첫 상자만 주어졌어요. 나머지 빈 상자를 보기에서 골라 흐름에 맞게 채우세요.") }}{% endif %}
 <h2>⑤ 근거 찾기 + 패러프레이즈</h2>
 {% if d.summary_q %}<div class="box">요약문: {{ d.summary_q.text }}
   {% if key %}<br><span class="a">(A) {{ d.summary_q.a }} &nbsp; (B) {{ d.summary_q.b }} — 근거 {% for b in d.summary_q.basis %}{{ spec.NUM[b - 1] }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
