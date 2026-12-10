@@ -54,6 +54,7 @@ tr { break-inside: avoid; }
 .ul { display: inline-block; width: 70pt; border-bottom: 0.8pt solid #333; }
 .tagn { font-size: 0.8em; background: #1B2A5C; color: #fff; border-radius: 3pt; padding: 0 6pt; margin-left: 4pt; }
 .map { margin: 2pt 0 6pt; break-inside: avoid; }
+.dgm { break-inside: avoid; page-break-inside: avoid; }  /* 보기와 도식이 한 쪽에 (원장님 12/10) */
 .nd { border: 1pt solid #9aa0b4; border-radius: 6pt; padding: 5pt 9pt; display: flex; align-items: center; gap: 7pt; width: 90%; margin: 0 auto; background: #fff; }
 .nd .tg { flex: none; font-size: 0.78em; font-weight: 800; color: #fff; background: #1B2A5C; border-radius: 3pt; padding: 0 6pt; }
 .nd .tx { font-weight: 700; } .nd .ky { color: #3E5BB0; font-size: 0.88em; } .nd .nn { margin-left: auto; color: #888; font-size: 0.85em; }
@@ -74,14 +75,14 @@ tr { break-inside: avoid; }
 {% macro diagram(M, how) %}
 {# 처음 상자만 보여 주고 나머지는 모두 학생이 채움 (원장님 12/9). 예전에 저장된 blank·bank 대신 여기서 다시 셈 #}
 {% set BL = range(1, M.nodes|length)|list %}
-<p class="dir">{{ how }}</p>
+<div class="dgm"><p class="dir">{{ how }}</p>
 {% if not key %}<div class="bank" style="margin-bottom:5pt">{% for t in (M.nodes[1:]|map(attribute="text")|sort) %}<span>{{ t }}</span>{% endfor %}</div>{% endif %}
 <div class="map">{% for x in M.nodes %}{% set open = not key and loop.index0 in BL %}
   <div class="nd tg-{{ x.tag }}{% if open %} wr{% endif %}"><span class="tg">{{ x.tag }}</span>
     {% if not open %}<span class="tx">{{ x.text }}</span>{% if x.key %} <span class="ky">{{ x.key }}</span>{% endif %}
     {% else %}<span class="wl"></span>{% endif %}{% if x.n %} <span class="nn">{{ spec.NUM[x.n - 1] }}</span>{% endif %}</div>
   {% if not loop.last %}<div class="ar">↓ <b>{{ M.links[loop.index0] }}</b></div>{% endif %}
-{% endfor %}</div>{% endmacro %}
+{% endfor %}</div></div>{% endmacro %}
 {% for it in items %}{% set d = it.d %}{% set S = d.sentences %}
 <section class="sheet">
 <div class="top">{{ logo() }}<h1>{{ lv.title }}{% if key %} <span class="k">정답지</span>{% endif %}</h1><span class="sub">{{ s.title }}<br>{{ it.title }} · {{ lv.who }}</span></div>
