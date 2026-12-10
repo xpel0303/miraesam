@@ -35,7 +35,8 @@ TYPES = {
     "purpose": "목적",
     "mood": "심경",
     "refer": "지칭 추론",
-    "gram_explain": "어법 분석",
+    "gram_explain": "어법 분석 (틀린 설명 찾기)",
+    "gram_explain_ok": "어법 분석 (옳은 설명 찾기)",
     "right_sent": "옳은 문장 찾기",
     "definition": "영영풀이 오류 찾기",
     "link2": "연결어 2빈칸 추론",
@@ -55,7 +56,7 @@ CHOICE_TYPES = ("topic", "title", "gist", "blank", "match", "blank_word", "blank
                 "match_en_r", "match_ko_r", "match_en_w", "match_ko_w", "purpose", "mood", "right_sent")  # 보기 5개 + 정답 번호
 MATCH4 = {"match_en_r": "right", "match_ko_r": "right", "match_en_w": "wrong", "match_ko_w": "wrong"}
 NEW_VIEW_TYPES = ("blank_word", "blank_sent", "implied", "def_pick", "match_en_r", "match_ko_r", "match_en_w", "match_ko_w",
-                  "purpose", "mood", "refer", "gram_explain", "right_sent", "link2")
+                  "purpose", "mood", "refer", "gram_explain", "gram_explain_ok", "right_sent", "link2")
 MAX_PER_TYPE = 60
 LETTERS = "ⓐⓑⓒⓓⓔ"
 MAX_PASSAGES = 60
@@ -88,6 +89,7 @@ STEMS = {
     "mood": "다음 글에 드러난 등장인물(글쓴이)의 심경으로 가장 적절한 것은?",
     "refer": "밑줄 친 ①~⑤ 중에서 가리키는 대상이 나머지 넷과 다른 것은?",
     "gram_explain": "다음 글의 밑줄 친 ⓐ~ⓔ에 대한 어법 설명으로 옳지 않은 것은?",
+    "gram_explain_ok": "다음 글의 밑줄 친 ⓐ~ⓔ에 대한 어법 설명으로 옳은 것은?",
     "right_sent": "다음 중 어법상 옳은 문장은?",
     "link2": "다음 글의 빈칸 (A), (B)에 들어갈 말로 가장 적절한 것은?",
     "sa_grammar": "[서술형] 다음 글의 밑줄 친 ⓐ~ⓔ 중 어법상 틀린 것 2개를 찾아 기호를 쓰고 바르게 고쳐 쓰시오.",
@@ -180,7 +182,7 @@ def plan_total(passages: list[dict], types: list[str], n: int, seed: int, shuffl
 
 
 SWAP_TYPES = CHOICE_TYPES + ("summary", "link2")  # 보기 순서를 바꿔 정답 번호를 옮길 수 있는 유형
-MARK_ANSWER_TYPES = ("vocab", "grammar", "definition", "refer", "gram_explain")  # 정답 = 밑줄 위치 (AI에게 위치를 정해 줌)
+MARK_ANSWER_TYPES = ("vocab", "grammar", "definition", "refer", "gram_explain", "gram_explain_ok")  # 정답 = 밑줄 위치 (AI에게 위치를 정해 줌)
 
 
 def move_answer(q: dict, target: int) -> None:
@@ -282,7 +284,7 @@ def clean_ai(t: str, raw: dict, passage: str, seed: int) -> dict | None:
         m = re.search(r"(?<![A-Za-z0-9'])" + re.escape(phrase) + r"(?![A-Za-z0-9'])", passage) if phrase else None
         return {"type": t, "phrase": phrase, "before": passage[: m.start()] if m else "", "after": passage[m.end():] if m else "",
                 "found": bool(m), "choices": choices, "answer": _idx(raw.get("answer")), "explain": explain}
-    if t in ("refer", "gram_explain"):
+    if t in ("refer", "gram_explain", "gram_explain_ok"):
         marks = [{"text": str(m.get("text", "")).strip(), "wrong": bool(m.get("wrong")), "note": _s(m.get("note") or m.get("target")),
                   "fix": _s(m.get("fix")), "why": ""} for m in (raw.get("marks") or []) if isinstance(m, dict)]
         return {"type": t, "passage": passage, "marks": marks, "explain": explain}
@@ -375,7 +377,7 @@ def validate(q: dict | None) -> list[str]:
             errs.append("영영풀이: 보기 낱말이 모두 지문에 있어야 합니다.")
     if t == "link2" and not ("(A)" in q.get("passage", "") and "(B)" in q.get("passage", "") and q["passage"].index("(A)") < q["passage"].index("(B)")):
         errs.append("연결어 2빈칸: 지문에 (A), (B) 자리가 차례로 있어야 합니다.")
-    if t in ("refer", "gram_explain"):
+    if t in ("refer", "gram_explain", "gram_explain_ok"):
         marks = q.get("marks") or []
         if len(marks) != 5:
             errs.append(f"{name}: 밑줄이 5개여야 하는데 {len(marks)}개입니다.")
@@ -383,8 +385,10 @@ def validate(q: dict | None) -> list[str]:
             errs.append(f"{name}: 밑줄 부분을 지문에서 순서대로 찾지 못했습니다.")
         if sum(m["wrong"] for m in marks) != 1:
             errs.append(f"{name}: 답(다른 것·틀린 설명)은 정확히 1개여야 합니다.")
-        if t == "gram_explain" and any(not m.get("note") for m in marks):
+        if t in ("gram_explain", "gram_explain_ok") and any(not m.get("note") for m in marks):
             errs.append("어법 분석: 비어 있는 설명이 있습니다.")
+        if t == "gram_explain_ok" and any(not m.get("fix") for m in marks if not m["wrong"]):
+            errs.append("어법 분석(옳은 것): 틀린 설명 4개에는 바른 설명(fix)이 있어야 합니다.")
     if t == "summary" and ("(A)" not in q.get("summary", "") or "(B)" not in q.get("summary", "")):
         errs.append("요약문 완성: 요약문에 (A)와 (B) 빈칸이 모두 있어야 합니다.")
     if t == "irrelevant" and len(q.get("numbered") or []) != 5:
@@ -447,7 +451,7 @@ def answer_text(q: dict) -> str:
     if t == "sa_summary":
         ans = q.get("answers") or ["", ""]
         return f"(A) {ans[0]}  (B) {ans[1] if len(ans) > 1 else ''}"
-    if t in ("grammar", "definition", "refer", "gram_explain"):
+    if t in ("grammar", "definition", "refer", "gram_explain", "gram_explain_ok"):
         wrong = [i for i, m in enumerate(q.get("marks") or []) if m["wrong"]]
         return CIRCLED[wrong[0]] if wrong else "?"
     if q["type"] == "vocab":
@@ -488,6 +492,7 @@ FORMATS = {
     "mood": '"mood": {"choices": ["등장인물·글쓴이의 심경(변화) 영어 보기 5개 (예: nervous → relieved, 또는 grateful)"], "answer": 1~5, "explain": "..."}',
     "refer": '"refer": {"marks": [{"text": "지칭어(대명사나 명사구, 지문 글자 그대로, 1~3단어)", "target": "가리키는 대상(한국어)", "wrong": false}, ... 정확히 5개, 지문 순서대로, 가리키는 대상이 나머지 넷과 다른 것 정확히 1개(wrong: true)], "explain": "..."}',
     "gram_explain": '"gram_explain": {"marks": [{"text": "어법 포인트가 있는 부분(지문 글자 그대로, 1~4단어)", "note": "그 부분에 대한 어법 설명 한국어 한 줄", "wrong": false, "fix": ""}, ... 정확히 5개, 지문 순서대로, 설명이 틀린 것 정확히 1개(wrong: true, fix: 맞는 설명)], "explain": "..."}',
+    "gram_explain_ok": '"gram_explain_ok": {"marks": [{"text": "어법 포인트가 있는 부분(지문 글자 그대로, 1~4단어)", "note": "그 부분에 대한 어법 설명 한국어 한 줄 — 5개 중 정답 1개만 옳고 4개는 그럴듯하게 틀리게", "wrong": true면 이것이 유일하게 옳은 설명(정답), "fix": "틀린 설명이면 바른 설명 한 줄 (정답이면 빈 문자열)"}, ... 정확히 5개, 지문 순서대로, wrong: true(=옳은 설명) 정확히 1개], "explain": "..."}',
     "right_sent": '"right_sent": {"choices": ["지문 문장을 바탕으로 한 영어 문장 5개 — 어법상 옳은 것 정확히 1개, 나머지 4개는 내신 단골 어법 오류가 하나씩"], "answer": 1~5, "explain": "..."}',
     "link2": '"link2": {"passage": "지문 전체를 원문 그대로 쓰되 연결어 두 자리를 (A), (B)로 바꾼 것 (연결어가 하나뿐이거나 없으면 알맞은 문장 앞에 자리를 만듦)", "choices": [["(A) 연결어", "(B) 연결어"] 5쌍], "answer": 1~5, "explain": "..."}',
     "vocab": '"vocab": {"passage": "낱말 하나를 문맥과 반대·부적절한 낱말로 바꾼 지문 전체", "marks": [{"text": "밑줄 낱말(지문 글자 그대로, 1~2단어)", "wrong": false, "fix": "", "why": "..."}, ... 정확히 5개, 앞에서부터 순서대로, 틀린 것 정확히 1개(wrong: true, fix: 원래 알맞은 낱말)], "explain": "..."}',
@@ -565,7 +570,7 @@ def _view_new(q: dict, text: str) -> dict:
         out["passage"] = f"{q.get('before', '')}[u]{q.get('phrase', '')}[/u]{q.get('after', '')}"
     elif t == "def_pick":
         out["box"], out["box_title"] = q.get("definition", ""), "영영풀이"
-    elif t in ("refer", "gram_explain"):
+    elif t in ("refer", "gram_explain", "gram_explain_ok"):
         sym = CIRCLED if t == "refer" else LETTERS
         pieces = place_marks(q.get("passage", ""), q.get("marks") or []) or [{"text": q.get("passage", ""), "mark": None}]
         out["passage"] = "".join(pc["text"] if pc["mark"] is None else f"{sym[pc['mark']]}[u]{pc['text']}[/u]" for pc in pieces)

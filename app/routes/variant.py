@@ -165,7 +165,7 @@ async def save(vid: int, request: Request, teacher: Teacher = Depends(current_te
                 q["summary"] = g(p + "summary", q["summary"])
             oldp = [c if isinstance(c, list) and len(c) > 1 else ["", ""] for c in old[:5]]
             q["choices"] = [[g(f"{p}a{k}", oldp[k][0]), g(f"{p}b{k}", oldp[k][1])] for k in range(5)]
-        if t in ("refer", "gram_explain") and f"{p}m0-note" in f:
+        if t in ("refer", "gram_explain", "gram_explain_ok") and f"{p}m0-note" in f:
             for k, m in enumerate(q["marks"]):
                 m["wrong"] = f.get(f"{p}m{k}-wrong") == "1"
                 m["note"] = g(f"{p}m{k}-note", m.get("note", ""))

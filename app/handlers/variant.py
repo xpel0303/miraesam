@@ -52,7 +52,7 @@ def _one_round(key, model, vs: VariantSet, pi: int, types: list[str], k: int) ->
     rng = random.Random(seed)
     for t in todo:  # 정답 = 밑줄 위치인 유형은 위치를 골고루 (AI는 늘 같은 자리에 둠)
         if t in spec.MARK_ANSWER_TYPES:
-            notes.append(f"{t}: 정답(틀린 것·다른 것)인 밑줄은 5개 중 {rng.randint(1, 5)}번째에 오게 하세요.")
+            notes.append(f"{t}: 정답이 되는 밑줄(틀린 것·다른 것·옳은 설명)은 5개 중 {rng.randint(1, 5)}번째에 오게 하세요.")
     notes = notes or None
     for _ in range(2):
         if not todo:

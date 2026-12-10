@@ -275,7 +275,7 @@ def _variant(prompt: str) -> dict:
         elif t == "def_pick":
             picks = list(dict.fromkeys(words))[:5]
             out[t] = {"definition": f"[fake] meaning of {picks[1]}", "choices": picks, "answer": 2, "explain": "[가짜] 해설"}
-        elif t in ("refer", "gram_explain"):
+        elif t in ("refer", "gram_explain", "gram_explain_ok"):
             picks = list(dict.fromkeys(words))[:5]
             out[t] = {"marks": [{"text": w, "wrong": i == 3, "target": "[가짜] 대상", "note": f"[가짜] {w} 어법 설명", "fix": "[가짜] 맞는 설명"} for i, w in enumerate(picks)], "explain": "[가짜] 해설"}
         elif t == "link2":

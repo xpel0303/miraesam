@@ -82,10 +82,10 @@
         {% endfor %}</tbody>
       </table></div>
       {% if t == "sa_grammar" %}<p class="small muted">서술형: 틀린 것 2개에 체크</p>{% endif %}
-    {% elif t in ("refer", "gram_explain") %}
+    {% elif t in ("refer", "gram_explain", "gram_explain_ok") %}
       <div class="box-preview">{{ spec.rich(q.view.passage) if q.view else q.passage }}</div>
       <div class="table-wrap" style="margin-top:8px"><table class="list edit-items">
-        <thead><tr><th>밑줄</th><th>{{ "가리키는 것" if t == "refer" else "어법 설명" }}</th><th>{{ "다른 것" if t == "refer" else "틀린 설명" }}</th></tr></thead>
+        <thead><tr><th>밑줄</th><th>{{ "가리키는 것" if t == "refer" else "어법 설명" }}</th><th>{{ "다른 것" if t == "refer" else ("옳은 설명(답)" if t == "gram_explain_ok" else "틀린 설명") }}</th></tr></thead>
         <tbody>{% for m in q.marks %}{% set sym = spec.CIRCLED if t == "refer" else spec.LETTERS %}
           <tr><td><b>{{ sym[loop.index0] }}</b> {{ m.text }}</td>
             <td class="wrap"><input type="text" name="{{ p }}m{{ loop.index0 }}-note" value="{{ m.note }}" aria-label="설명"></td>
