@@ -112,6 +112,21 @@ def regenerate(sid: int, idx: int, request: Request, teacher: Teacher = Depends(
     return _go(f"/reading/{sid}")
 
 
+@router.post("/{sid}/regenerate_all")
+def regenerate_all(sid: int, request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
+    """전체 지문 새로 만들기 (원장님 12/10)."""
+    s = _own(db, sid, teacher)
+    if _busy(db, s) or not s.passages:
+        return _go(f"/reading/{sid}")
+    ps = copy.deepcopy(s.passages)
+    for p in ps:
+        p.update(status="waiting")
+    s.passages = ps
+    flag_modified(s, "passages")
+    _start(db, s, teacher, "reading_build", f"전체 다시 만들기 · {s.title}", {"only": list(range(len(ps)))})
+    return _go(f"/reading/{sid}")
+
+
 @router.post("/{sid}/retry")
 def retry(sid: int, request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
     s = _own(db, sid, teacher)

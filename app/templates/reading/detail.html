@@ -8,7 +8,10 @@
 {% elif job and job.status == "failed" %}<div class="flash error" role="alert">{{ job.error }}</div>{% endif %}
 <section class="panel">
   <div class="panel-head"><h2>학생용 · 정답지</h2>
-    {% if not busy and not all_done %}<form method="post" action="/reading/{{ s.id }}/retry"><button class="btn small" type="submit">못 만든 지문 이어서 만들기</button></form>{% endif %}</div>
+    {% if not busy %}<div class="actions">
+      {% if not all_done %}<form method="post" action="/reading/{{ s.id }}/retry"><button class="btn small" type="submit">못 만든 지문 이어서 만들기</button></form>{% endif %}
+      <form method="post" action="/reading/{{ s.id }}/regenerate_all" onsubmit="return confirm('지문 {{ s.passages|length }}개를 모두 새로 만들까요? 지금 워크시트는 새것으로 바뀌어요.')"><button class="btn ghost small" type="submit">전체 지문 새로 만들기</button></form>
+    </div>{% endif %}</div>
   {% if s.file_id %}<div class="actions"><a class="btn" href="/files/{{ s.file_id }}" target="_blank" rel="noopener">학생용 PDF</a>{% if s.options.key_file_id %}<a class="btn" href="/files/{{ s.options.key_file_id }}" target="_blank" rel="noopener">정답지 PDF</a>{% endif %}</div>
   {% elif busy %}<p class="muted small" style="margin:0">다 만들면 여기에 PDF가 생겨요. 지문 하나에 30초~1분쯤 걸려요.</p>{% else %}<p class="muted small" style="margin:0">아직 PDF가 없어요.</p>{% endif %}
 </section>
