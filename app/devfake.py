@@ -522,5 +522,6 @@ def _reading(prompt: str) -> dict:
             "summary_q": {"text": "[fake] People are more (A) ____ when they have (B) ____ options.", "a": "satisfied", "b": "fewer", "basis": ns[-2:]},
             "para": [{"src": "[가짜] 지문 표현", "dst": "[가짜] 바꾼 표현"}],
             "summary": ["[fake] One-sentence summary model answer number one goes here for testing."],
-            "rewrite": [{"n": ns[-1], "task": "[가짜] 조건", "answer": "[fake] rewritten sentence.", "points": "[가짜] 어순"}],
+            "rewrite": [{"n": ns[-1], "target": " ".join(words(ns[-1])[:3]), "ask": "[가짜] 밑줄 친 부분을 바꿔 쓰시오.", "conds": ["[가짜] 조건 1", "[가짜] 조건 2"],
+                         "answer": "[fake] rewritten sentence.", "points": "[가짜] 어순"}],
             "map": {"nodes": [{"tag": t, "text": f"[가짜] {t} 핵심", "key": "", "n": ns[0]} for t in ["통념", "주장", "근거", "예시", "결론"]], "links": ["반박", "근거", "예시", "그래서"]}}

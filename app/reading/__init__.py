@@ -72,7 +72,12 @@ def prompt(level: str, text: str) -> str:
  "summary": ["영어 한 문장 요약 모범 1 (15~25단어, 지문 어구 4단어 이상 그대로 쓰지 않기)", "모범 2"],
  "map": {"nodes": [{"tag": "통념|주장|문제|원인|근거|예시|반론|결과|해결|대조|결론", "text": "그 단계 핵심을 짧은 우리말로 (18자 안팎)", "key": "핵심 개념 영어 (지문 그대로)", "n": 문장번호}],
          "links": ["화살표 이름: 반박|근거|예시|그래서|대조|해결|부연 — 상자 수보다 1개 적게"]},   // 지문 도식화(논리 흐름), 상자 5~7개, 글 순서대로
- "rewrite": [{"n": 번호, "task": "조건 (학교 서술형처럼: 무엇으로 시작, 몇 단어, 주어진 단어)", "answer": "정답 문장", "points": "채점 포인트(어순·수일치·동사 형태)"}]   // 2개, 특수 구문(도치·강조·분사구문·가주어·관계사)
+ "rewrite": [{"n": 번호, "target": "바꿀 부분 (그 문장에 있는 그대로 — 학생지에 밑줄로 표시됨)",
+              "ask": "할 일 한 문장, 학교 서술형 말투 (예: 밑줄 친 부분을 because로 시작하는 부사절로 바꿔 문장 전체를 다시 쓰시오.)",
+              "conds": ["조건 2~3개, 짧게 (예: because를 쓸 것 / 주어와 동사를 갖출 것 / 시제를 지킬 것)"],
+              "answer": "정답 문장 (문장 전체)", "points": "채점 포인트(어순·수일치·동사 형태)"}]
+   // 2개. 학교 서술형에 실제로 나오는 바꿔 쓰기만: 분사구문↔부사절, 도치↔원래 어순, 가주어 it, 수동↔능동, 두 문장 합치기(관계사), 강조구문.
+   // 조건·할 일에 정답 문장의 표현을 미리 적지 말 것(답이 보이면 안 됨). 학생이 처음 읽어도 무엇을 하라는지 바로 알게 쉬운 우리말로.
 }"""
 
 
@@ -178,9 +183,21 @@ def clean(level: str, raw, text: str) -> dict:
     out["para"] = [{"src": _s(p.get("src"), 140), "dst": _s(p.get("dst"), 140)} for p in raw.get("para") or [] if p.get("src")][:5]
     out["summary"] = [_s(x, 300) for x in raw.get("summary") or []][:2]
     out["map"] = clean_map(level, raw, text, n)
-    out["rewrite"] = [{"n": _num(r.get("n"), n), "src": sents[_num(r.get("n"), n) - 1], "task": _s(r.get("task"), 160),
-                       "answer": _s(r.get("answer"), 300), "points": _s(r.get("points"), 200)}
-                      for r in raw.get("rewrite") or [] if _num(r.get("n"), n) and r.get("answer")][:2]
+    rws = []
+    for r in raw.get("rewrite") or []:
+        k = _num(r.get("n"), n)
+        if not k or not r.get("answer"):
+            continue
+        ans, conds = _s(r.get("answer"), 300), [_s(c, 80) for c in (r.get("conds") or []) if _s(c)][:3]
+        shown = " ".join([_s(r.get("ask"), 160)] + conds)
+        g4 = lambda ws: {" ".join(ws[i:i + 4]) for i in range(len(ws) - 3)}
+        new4 = g4(re.findall(r"[a-z']+", ans.lower())) - g4(re.findall(r"[a-z']+", sents[k - 1].lower()))
+        if any(g in " ".join(re.findall(r"[a-z']+", shown.lower())) for g in new4):  # 조건에 답(원문에 없는 4단어 이상)이 보이면 버림
+            continue
+        tg = _s(r.get("target"), 200)
+        rws.append({"n": k, "src": sents[k - 1], "target": tg if _in(tg, sents[k - 1]) and tg.lower() in sents[k - 1].lower() else "",
+                    "ask": _s(r.get("ask"), 160), "conds": conds, "task": _s(r.get("task"), 160), "answer": ans, "points": _s(r.get("points"), 200)})
+    out["rewrite"] = rws[:2]
     return out
 
 
@@ -208,6 +225,16 @@ def enough(d: dict) -> bool:
     if lv == "mid":
         return len(d.get("long") or []) >= 1 and len(d.get("grammar") or []) >= 1 and bool(d.get("topic", {}).get("n"))
     return len(d.get("clues") or []) >= 3 and bool(d.get("summary_q")) and len(d.get("rewrite") or []) >= 1
+
+
+def underline(text: str, part: str) -> str:
+    """학생지: 바꿀 부분에 밑줄."""
+    from markupsafe import escape
+    t, p = str(escape(text)), str(escape(part or ""))
+    if p and p.lower() in t.lower():
+        i = t.lower().index(p.lower())
+        return t[:i] + '<span class="un">' + t[i:i + len(p)] + "</span>" + t[i + len(p):]
+    return t
 
 
 def mark(text: str, subj: list[str], verbs: list[str], mods: list[str] | None = None) -> str:
