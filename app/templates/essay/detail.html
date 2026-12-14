@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ e.title }} · {{ APP_NAME }}{% endblock %}
+{% block main %}
+<p class="small"><a href="/essay">에세이 첨삭</a></p>
+<h1>{{ e.title }}</h1>
+<p class="lead">{% if e.student_name %}{{ e.student_name }} · {% endif %}{{ spec.GRADE_NAME.get(e.options.grade, "") }} · 설명 {{ spec.LANGS.get(e.options.lang, "") }} · {{ e.teacher.name if e.teacher else "" }} · {{ e.created_at|kst("%Y-%m-%d") }}</p>
+{% if busy %}<div class="job" data-job-id="{{ job.id }}" data-reload></div>
+  <p class="muted small">{% if e.status == "reading" %}AI가 손글씨를 한 줄씩 읽고 있어요.{% else %}잘한 점·보완할 점과 문장별 첨삭을 쓰고 있어요.{% endif %} 1~2분쯤 걸려요.</p>
+{% elif e.status == "failed" %}<div class="flash error" role="alert">{{ e.error or (job.error if job else "") }}</div>
+  <form method="post" action="/essay/{{ e.id }}/retry"><button class="btn" type="submit">다시 시도</button></form>{% endif %}
+
+{% if e.status == "done" and d %}
+<section class="panel">
+  <div class="panel-head"><h2>리포트</h2>{% if e.file_id %}<a class="btn" href="/files/{{ e.file_id }}" target="_blank" rel="noopener">PDF 다운로드</a>{% endif %}</div>
+  {% if not busy %}<form method="post" action="/essay/{{ e.id }}/sections" class="secs-form">
+    {% for k, v in spec.SECTIONS %}<label><input type="checkbox" name="sections" value="{{ k }}" {% if k in sections %}checked{% endif %}> {{ v }}</label>{% endfor %}
+    <button class="btn ghost small" type="submit">이 구성으로 PDF 다시 만들기</button></form>{% endif %}
+</section>
+<section class="panel report">
+  {% if "photo" in sections and e.options.photos %}<div class="er-sec"><h3 class="er-h"><span class="er-k">ESSAY</span> 원본 사진</h3>
+    <div class="ph">{% for fid in e.options.photos %}<a href="/files/{{ fid }}" target="_blank" rel="noopener"><img src="/files/{{ fid }}" alt="원본 {{ loop.index }}"></a>{% endfor %}</div></div>{% endif %}
+  {% include "essay/_report.html" %}
+</section>
+{% endif %}
+
+{% if e.text %}
+<section class="panel">
+  <h2>받아쓴 글</h2>
+  <p class="small muted" style="margin-top:0">AI가 잘못 읽은 곳이 있으면 고친 뒤 '이 글로 첨삭 다시'를 누르세요 (학생이 틀리게 쓴 것은 그대로 두세요).</p>
+  <form method="post" action="/essay/{{ e.id }}/redo" onsubmit="return confirm('이 글로 첨삭을 새로 만들까요? 지금 첨삭은 새것으로 바뀌어요.')">
+    <textarea name="text" rows="10" {% if busy %}disabled{% endif %}>{{ e.text }}</textarea>
+    {% if not busy %}<div class="actions" style="margin-top:8px"><button class="btn ghost small" type="submit">이 글로 첨삭 다시</button>
+      {% if e.options.photos %}<button class="btn ghost small" type="submit" formaction="/essay/{{ e.id }}/reread" formnovalidate onclick="return confirm('사진에서 다시 받아쓸까요?')">사진에서 다시 받아쓰기</button>{% endif %}</div>{% endif %}
+  </form>
+</section>
+{% endif %}
+{% if not busy %}<form method="post" action="/essay/{{ e.id }}/delete" onsubmit="return confirm('지울까요?')"><button class="btn danger small" type="submit">지우기</button></form>{% endif %}
+<style>
+{% include "essay/_report_css.html" %}
+.report{font-size:15px}.secs-form{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.secs-form label{font-weight:400;display:flex;gap:5px;align-items:center;font-size:14px}.secs-form input{width:auto;margin:0}
+.ph{display:flex;gap:10px;flex-wrap:wrap}.ph img{max-height:360px;max-width:100%;border-radius:8px;border:1px solid var(--line)}
+@media (max-width:640px){.er-two{grid-template-columns:1fr}.er-rub{font-size:12px}}
+</style>
+<script>
+  document.addEventListener("job:done", (ev) => { if (ev.target.matches("[data-reload]")) setTimeout(() => location.reload(), 600); });
+  const watch = document.querySelector("[data-reload]");
+  if (watch) new MutationObserver(() => { if (watch.classList.contains("failed")) setTimeout(() => location.reload(), 1500); }).observe(watch, { attributes: true, attributeFilter: ["class"] });
+</script>
+{% endblock %}

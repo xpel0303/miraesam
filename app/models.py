@@ -1045,6 +1045,30 @@ class ReadingSet(Base):
     teacher: Mapped["Teacher | None"] = relationship()
 
 
+class Essay(Base):
+    """에세이 첨삭 한 편. options: {grade, lang, topic, sections[], photos[StoredFile id]}
+    text: 받아쓴 학생 글, data: essay.clean 결과, status: waiting|reading|making|done|failed"""
+
+    __tablename__ = "essays"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    academy_id: Mapped[int] = mapped_column(ForeignKey("academies.id"), index=True)
+    teacher_id: Mapped[int | None] = mapped_column(ForeignKey("teachers.id"), nullable=True)
+    title: Mapped[str] = mapped_column(String(120))
+    student_name: Mapped[str] = mapped_column(String(60), default="")
+    options: Mapped[dict] = mapped_column(JSON, default=dict)
+    text: Mapped[str] = mapped_column(Text, default="")
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(20), default="waiting")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    file_id: Mapped[int | None] = mapped_column(ForeignKey("stored_files.id"), nullable=True)
+    last_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+    teacher: Mapped["Teacher | None"] = relationship()
+
+
 class HomeworkPlan(Base):
     """단어 숙제 자동 일정: 정한 요일·시각마다 단어장의 다음 Day(+복습 Day)로 숙제를 자동으로 냄.
     made: {"0": {"hid": 숙제 id, "date": "YYYY-MM-DD"}, ...}  (회차 번호는 0부터)"""

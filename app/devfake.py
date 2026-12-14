@@ -112,6 +112,10 @@ def fake_generate(prompt: str, *, system: str | None = None, json_mode: bool = F
         ids = ["u59", "u55"] if any(w in t for w in ("energy", "climate", "carbon", "ecosystem")) else ["u44", "u48"]
         return json.dumps({"topic": "가짜 주제", "links": [{"id": i, "fit": "높음" if k == 0 else "보통", "reason": "지문의 내용이 이 단원 개념과 이어져요 (가짜 답).",
                                                          "terms": ["지속가능성"]} for k, i in enumerate(ids)]}, ensure_ascii=False)
+    if system and "영어 에세이를 한 줄씩 받아쓰는" in system:
+        return {"title": "Skiing in Dubai", "text": "I imagine skiing in a desert where it has located inside shopping mall. In skiing in the shoppingmall is a smart. Because in Dubai we can't kind snow in Dubai easily.\n\nPeople are almost reach so when they want to go skiing. Then they just buy the flight tickets to Alaska. I still beleive that the dubai people is smart."}
+    if system and "에세이 첨삭 선생님" in system:
+        return _essay(prompt)
     if system and "미래샘 영어연구소 양식" in system:
         return _reading(prompt)
     if system and "기출 분석 카드뉴스" in system:
@@ -525,3 +529,21 @@ def _reading(prompt: str) -> dict:
             "rewrite": [{"n": ns[-1], "target": " ".join(words(ns[-1])[:3]), "ask": "[가짜] 밑줄 친 부분을 바꿔 쓰시오.", "conds": ["[가짜] 조건 1", "[가짜] 조건 2"],
                          "answer": "[fake] rewritten sentence.", "points": "[가짜] 어순"}],
             "map": {"nodes": [{"tag": t, "text": f"[가짜] {t} 핵심", "key": "", "n": ns[0]} for t in ["통념", "주장", "근거", "예시", "결론"]], "links": ["반박", "근거", "예시", "그래서"]}}
+
+
+def _essay(prompt: str) -> dict:
+    from .essay import CRITERIA
+    return {"title": "Skiing in Dubai", "summary": "[가짜] 사막 한가운데 스키장을 만든 두바이 사람들이 똑똑하다는 글",
+            "final_comment": "[가짜] 두바이의 실내 스키장이라는 재미있는 소재를 골랐네! 'That's the fair point'처럼 내 생각을 분명히 말한 점이 좋아. 다음에는 근거를 하나 더 붙여 보자. 계속 이렇게 써 보자!",
+            "strengths": ["[가짜] \"I imagine skiing in a desert\"로 읽는 사람의 관심을 끌었어요.", "[가짜] 내 생각(smart)을 분명하게 말했어요."],
+            "improve": ["[가짜] 주어와 동사의 수를 맞춰 보자 (people is → people are).", "[가짜] 근거 문장을 하나 더 써 보자."],
+            "questions": ["[가짜] 실내 스키장은 전기를 많이 쓸 텐데, 그래도 똑똑한 선택일까?", "[가짜] 우리 동네에 있으면 좋을 실내 시설은?"],
+            "markup": [{"orig": "it has located", "fix": "it is located", "type": "grammar", "note": "[가짜] 위치는 수동태 be located"},
+                       {"orig": "inside shopping mall", "fix": "inside a shopping mall", "type": "grammar", "note": "[가짜] 셀 수 있는 명사 앞 a"},
+                       {"orig": "is a smart", "fix": "is smart", "type": "grammar", "note": "[가짜] 형용사 앞에는 a를 쓰지 않아요"},
+                       {"orig": "people are almost reach", "fix": "people are almost all rich", "type": "word", "note": "[가짜] reach(도착하다) → rich(부유한)"},
+                       {"orig": "flight tickets to Alaska", "fix": "", "type": "content", "note": "[가짜] 정말 알래스카까지 갈까? 다른 방법은?"},
+                       {"orig": "beleive", "fix": "believe", "type": "spelling", "note": "[가짜] i 다음 e"},
+                       {"orig": "dubai people is", "fix": "Dubai people are", "type": "grammar", "note": "[가짜] 고유명사 대문자, people은 복수"}],
+            "rubric": [{"name": c, "level": 1 + k % 4, "evidence": "[가짜] 글에서 근거", "next": "[가짜] 다음 단계"} for k, c in enumerate(CRITERIA)],
+            "checklist": ["[가짜] 주어-동사 수 일치 다시 보기", "[가짜] 두 번째 문단에 근거 하나 더", "[가짜] 고유명사 대문자 확인", "[가짜] 마지막 문장에 내 생각 정리"]}

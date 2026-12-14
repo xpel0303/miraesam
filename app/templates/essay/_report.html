@@ -1,0 +1,35 @@
+{# 에세이 첨삭 리포트 본문 — 화면(essay/detail.html)과 PDF(pdf/essay.html)가 같이 씀 #}
+{% set NUM = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳" %}
+{% if "final" in sections and d.final_comment %}
+<div class="er-sec">
+  <h3 class="er-h"><span class="er-k">FINAL</span> Final Comment · 총평</h3>
+  {% if d.summary %}<p class="er-sum">“{{ d.summary }}”</p>{% endif %}
+  <p class="er-fc">{{ d.final_comment }}</p>
+</div>{% endif %}
+{% if "sw" in sections and (d.strengths or d.improve) %}
+<div class="er-sec">
+  <h3 class="er-h"><span class="er-k">POINT</span> 잘한 점 · 보완할 점</h3>
+  <div class="er-two">
+    <div class="er-box er-good"><b>잘한 점</b><ul>{% for x in d.strengths %}<li>{{ x }}</li>{% endfor %}</ul></div>
+    <div class="er-box er-fix"><b>보완할 점</b><ul>{% for x in d.improve %}<li>{{ x }}</li>{% endfor %}</ul></div>
+  </div>
+  {% if d.questions %}<div class="er-box er-q"><b>생각 넓히기 질문</b><ul>{% for x in d.questions %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
+</div>{% endif %}
+{% if "markup" in sections %}
+<div class="er-sec">
+  <h3 class="er-h"><span class="er-k">MARKUP</span> Teacher's Markup · 문장별 첨삭</h3>
+  <p class="er-legend"><del>지운 것</del> <ins>고친 것</ins> <span class="er-n">①</span> 왜 고쳤는지 · <span class="er-ask">?</span> 생각 넓히기 질문</p>
+  <div class="er-text">{% for para in segs %}<p>{% for s in para %}{% if s.t %}{{ s.t }}{% else %}{% set m = s.m %}{% if m.type == "content" %}<mark class="er-mk">{{ m.orig }}</mark>{% if m.fix %} <ins>{{ m.fix }}</ins>{% endif %}{% else %}<del>{{ m.orig }}</del><ins>{{ m.fix }}</ins>{% endif %}<span class="er-note er-{{ m.type }}"><span class="er-n">{{ NUM[s.n - 1] if s.n <= 20 else s.n }}</span>{% if m.type == "content" %}<span class="er-ask">?</span>{% endif %} {{ m.note }}</span>{% endif %}{% endfor %}</p>{% endfor %}</div>
+  {% set c = spec.counts(d) %}<p class="er-cnt">{% for k, v in spec.TYPES.items() %}{% if c[k] %}<span>{{ v }} {{ c[k] }}</span>{% endif %}{% endfor %}</p>
+</div>{% endif %}
+{% if "rubric" in sections and d.rubric %}
+<div class="er-sec er-keep">
+  <h3 class="er-h"><span class="er-k">RUBRIC</span> 루브릭 · 이번 글 평가</h3>
+  <table class="er-rub"><thead><tr><th>기준</th><th>이번 글에서</th>{% for l in spec.LEVELS %}<th class="er-lv">{{ l }}<br><span>{{ spec.LEVELS_KO[loop.index0] }}</span></th>{% endfor %}<th>다음 단계</th></tr></thead>
+  <tbody>{% for r in d.rubric %}<tr><td class="er-cr">{{ r.name }}</td><td class="er-ev">{{ r.evidence }}</td>{% for l in spec.LEVELS %}<td class="er-dot">{% if loop.index == r.level %}<span class="er-on">●</span>{% endif %}</td>{% endfor %}<td class="er-nx">→ {{ r.next }}</td></tr>{% endfor %}</tbody></table>
+</div>{% endif %}
+{% if "check" in sections and d.checklist %}
+<div class="er-sec er-keep">
+  <h3 class="er-h"><span class="er-k">2ND DRAFT</span> 2차 수정 체크리스트</h3>
+  <ul class="er-ck">{% for x in d.checklist %}<li><span class="er-box1"></span>{{ x }}</li>{% endfor %}</ul>
+</div>{% endif %}

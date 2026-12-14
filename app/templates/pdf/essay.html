@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>{{ doc_title }}</title>
+<style>
+@font-face { font-family: "NSR"; font-weight: 400; src: url("{{ font_dir }}/NanumSquareRoundR.woff2"); }
+@font-face { font-family: "NSR"; font-weight: 700; src: url("{{ font_dir }}/NanumSquareRoundB.woff2"); }
+@font-face { font-family: "NSR"; font-weight: 800; src: url("{{ font_dir }}/NanumSquareRoundEB.woff2"); }
+@font-face { font-family: "Jua"; src: url("{{ font_dir }}/jua-korean.woff2"); }
+@font-face { font-family: "Jua"; src: url("{{ font_dir }}/jua-latin.woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+@page { size: A4; margin: 15mm 15mm 14mm;
+  @bottom-left { content: "미래샘 영어연구소 · Essay Feedback"; font-family: NSR; font-weight: 700; font-size: 8pt; color: #1B2A5C; }
+  @bottom-right { content: counter(page) " / " counter(pages); font-family: NSR; font-size: 8pt; color: #777; } }
+* { box-sizing: border-box; }
+html { font-family: NSR, sans-serif; font-size: 10.5pt; line-height: 1.55; color: #1a1d29; }
+body { margin: 0; }
+.top { display: flex; align-items: center; gap: 12pt; border-bottom: 2pt solid #1B2A5C; padding-bottom: 6pt; margin-bottom: 8pt; }
+.top img { height: 24pt; }
+.top .t { flex: 1; }
+.top .ey { font-size: 7.5pt; font-weight: 800; letter-spacing: 1pt; color: #E07A1F; }
+.top h1 { font-family: Jua; font-weight: 400; font-size: 18pt; margin: 0; color: #1B2A5C; line-height: 1.2; }
+.top .sub { font-size: 8.5pt; color: #555; text-align: right; }
+.banner { background: linear-gradient(90deg, #1B2A5C, #3E5BB0); color: #fff; border-radius: 6pt; padding: 7pt 12pt; margin-bottom: 10pt; }
+.banner .ey { font-size: 7pt; letter-spacing: 1pt; opacity: .8; } .banner b { font-family: Jua; font-weight: 400; font-size: 15pt; }
+.photos { text-align: center; margin-bottom: 10pt; }
+.photos img { max-width: 100%; max-height: 225mm; border: 0.8pt solid #c9cde0; border-radius: 4pt; margin-bottom: 6pt; }
+.photo-sec { break-after: page; }
+.er-h { font-family: Jua; font-weight: 400; font-size: 13pt; }
+.er-keep { break-inside: avoid; }
+.redo { break-before: page; } .redo .who { font-size: 9pt; color: #555; margin: 0 0 4pt; } .ln { border-bottom: 0.7pt solid #b5bacb; height: 9.5mm; }
+{% include "essay/_report_css.html" %}
+</style></head><body>
+{% macro logo() %}{% if academy and academy.logo %}<img src="{{ academy.logo }}" alt="">{% else %}<img src="static/logo-word.png" alt="미래샘 영어연구소">{% endif %}{% endmacro %}
+<div class="top">{{ logo() }}<div class="t"><div class="ey">ESSAY FEEDBACK</div><h1>에세이 첨삭 리포트</h1></div>
+  <span class="sub">{% if e.student_name %}<b>{{ e.student_name }}</b> · {% endif %}{{ spec.GRADE_NAME.get(e.options.grade, "") }}<br>{{ e.created_at.strftime("%Y. %m. %d") if e.created_at else "" }}</span></div>
+<div class="banner"><div class="ey">MY ESSAY</div><b>{{ d.title or e.title }}</b></div>
+{% if "photo" in sections and photos %}<div class="photos photo-sec">{% for p in photos %}<img src="{{ p }}" alt="">{% endfor %}</div>{% endif %}
+{% include "essay/_report.html" %}
+{% if "check" in sections %}<div class="redo"><h3 class="er-h"><span class="er-k">2ND DRAFT</span> 체크리스트를 보며 다시 써 보기</h3><p class="who">이름 ______________ · 날짜 ______________</p>
+{% for i in range(22) %}<div class="ln"></div>{% endfor %}</div>{% endif %}
+</body></html>

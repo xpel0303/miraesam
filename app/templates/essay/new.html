@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}새 에세이 첨삭 · {{ APP_NAME }}{% endblock %}
+{% block main %}
+<p class="small"><a href="/essay">에세이 첨삭</a></p>
+<h1>새 에세이 첨삭</h1>
+<p class="lead">① 손글씨 사진 올리기 → ② 학년·설명 언어 고르기 → ③ 첨삭 만들기. 사진은 한 편에 {{ spec.MAX_PHOTOS }}장(쪽)까지, PDF도 돼요.</p>
+{% if errors %}<div class="flash error" role="alert">{% for x in errors %}{{ x }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+<form method="post" action="/essay" enctype="multipart/form-data" id="essay-form">
+  <section class="panel">
+    <h2><span class="step">1</span> 학생 글</h2>
+    <div class="field"><label for="photos">손글씨 사진 <span class="hint">휴대폰으로 찍어서 바로 올려도 돼요</span></label>
+      <input type="file" id="photos" name="photos" accept="image/*,.pdf,application/pdf" multiple></div>
+    <div id="preview" class="ph-prev"></div>
+    <details {% if form.text %}open{% endif %}><summary class="small">사진 대신 글을 직접 붙여 넣기</summary>
+      <div class="field" style="margin-top:8px"><textarea name="text" rows="8" placeholder="학생이 쓴 영어 글을 그대로 붙여 넣으세요 (틀린 곳도 고치지 말고).">{{ form.text or '' }}</textarea></div></details>
+  </section>
+  <section class="panel">
+    <h2><span class="step">2</span> 정보</h2>
+    <div class="grid2">
+      <div class="field"><label for="student_name">학생 이름 <span class="hint">선택</span></label><input type="text" id="student_name" name="student_name" value="{{ form.student_name or '' }}"></div>
+      <div class="field"><label for="grade">학년</label><select id="grade" name="grade">{% for k, v in spec.GRADES %}<option value="{{ k }}" {% if form.grade == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="lang">설명 언어</label><select id="lang" name="lang">{% for k, v in spec.LANGS.items() %}<option value="{{ k }}" {% if form.lang == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="title">제목 <span class="hint">선택</span></label><input type="text" id="title" name="title" value="{{ form.title or '' }}" placeholder="비우면 글 제목으로"></div>
+    </div>
+    <div class="field"><label for="topic">글 주제 · 과제 <span class="hint">선택 · 넣으면 주제에 맞게 썼는지도 봐요</span></label><input type="text" id="topic" name="topic" value="{{ form.topic or '' }}" placeholder="예: Should students have a class garden?"></div>
+  </section>
+  <section class="panel">
+    <h2><span class="step">3</span> 리포트 구성</h2>
+    <div class="secs">{% for k, v in spec.SECTIONS %}<label><input type="checkbox" name="sections" value="{{ k }}" {% if k in form.sections %}checked{% endif %}> {{ v }}</label>{% endfor %}</div>
+    <p class="small muted" style="margin:6px 0 0">빼고 싶은 칸은 체크를 끄세요. 나중에 결과 화면에서도 바꿀 수 있어요 (AI 다시 안 돌림).</p>
+  </section>
+  <button class="btn" type="submit" id="go">첨삭 만들기</button> <span class="small muted">한 편에 1~2분쯤 걸려요.</span>
+</form>
+<style>
+.step{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:99px;background:var(--brand);color:#fff;font-size:13px;margin-right:6px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px}
+.secs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px}.secs label{font-weight:400;display:flex;gap:6px;align-items:center}.secs input{width:auto;margin:0}
+.ph-prev{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 8px}.ph-prev img{height:110px;border-radius:8px;border:1px solid var(--line)}.ph-prev span{font-size:13px;color:var(--muted)}
+</style>
+<script>
+  const inp = document.getElementById("photos"), prev = document.getElementById("preview");
+  inp.addEventListener("change", () => { prev.innerHTML = "";
+    [...inp.files].slice(0, {{ spec.MAX_PHOTOS }}).forEach((f, i) => {
+      if (f.type.startsWith("image/")) { const im = document.createElement("img"); im.src = URL.createObjectURL(f); prev.appendChild(im); }
+      else { const s = document.createElement("span"); s.textContent = "📄 " + f.name; prev.appendChild(s); } });
+    if (inp.files.length > {{ spec.MAX_PHOTOS }}) prev.insertAdjacentHTML("beforeend", "<span>사진은 {{ spec.MAX_PHOTOS }}장까지예요.</span>"); });
+  document.getElementById("essay-form").addEventListener("submit", () => { const b = document.getElementById("go"); b.disabled = true; b.textContent = "올리는 중…"; });
+</script>
+{% endblock %}
