@@ -94,6 +94,15 @@ def regenerate(wid: int, request: Request, teacher: Teacher = Depends(current_te
     return _go(f"/writing/{wid}")
 
 
+@router.post("/{wid}/render")
+def rerender(wid: int, request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
+    """PDF만 다시 (AI 다시 안 돌림)."""
+    w = _own(db, wid, teacher)
+    if not _busy(db, w) and w.status == "done":
+        _start(db, w, teacher, "writing_render", f"워크시트 다시 · {w.title}")
+    return _go(f"/writing/{wid}")
+
+
 @router.post("/{wid}/delete")
 def remove(wid: int, request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
     w = _own(db, wid, teacher)

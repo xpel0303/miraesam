@@ -50,7 +50,7 @@ h2 small { font-family: NSR; font-size: 8.5pt; color: #666; margin-left: 6pt; }
 </style></head><body>
 {% macro logo() %}{% if academy and academy.logo %}<img src="{{ academy.logo }}" alt="">{% else %}<img src="static/logo-word.png" alt="미래샘 영어연구소">{% endif %}{% endmacro %}
 <div class="top">{{ logo() }}<div class="t"><div class="ey">WRITING WORKSHEET</div><h1>내 생각 쓰기{% if key %} <span class="k">선생님용</span>{% endif %}</h1></div>
-  <span class="sub">{{ grade }} · {{ lv.name }} 구조<br>목표 {{ lv.words }}단어</span></div>
+  <span class="sub">목표 {{ lv.words }}단어</span></div>
 <div class="who"><span>이름</span><span>날짜</span><span>반</span></div>
 
 <h2>STEP 1 · 지문 읽기<small>밑줄 치며 읽고, 쓸 만한 내용을 찾아요</small></h2>
