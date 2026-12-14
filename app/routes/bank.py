@@ -476,3 +476,42 @@ async def build_run(request: Request, teacher: Teacher = Depends(current_teacher
         flash(request, f"뽑았어요: {sizes}. 아래에서 시험지로 받거나 숙제로 내세요.")
     return _go("/bank/cart" + job_q)
 
+
+
+# ---------------------------------------------------------------- 문법 드릴지 (종이 한 장)
+
+def _drill_args(params) -> dict:
+    getl = params.getlist if hasattr(params, "getlist") else (lambda k: [])
+    ok = lambda xs: [x for x in dict.fromkeys(xs) if x][:60]
+    total = int(params.get("total")) if str(params.get("total") or "").isdigit() else 24
+    pct = int(params.get("rev_pct")) if str(params.get("rev_pct") or "").isdigit() else 40
+    seed = int(params.get("seed")) if str(params.get("seed") or "").isdigit() else None
+    return {"cur": ok(getl("sub")), "rev": ok(getl("rev")), "forms": getl("form"), "total": max(6, min(36, total)),
+            "rev_pct": max(0, min(80, pct)), "levels": [x for x in getl("level") if x in ("하", "중", "상")], "seed": seed}
+
+
+@router.get("/drill")
+def drill_page(request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
+    from ..bank.drill import FORMS
+
+    return render(request, "bank/drill.html", {"teacher": teacher, "tree_json": json.dumps(service.tree(db), ensure_ascii=False),
+                                               "forms": FORMS, "active": "grammar_bank"})
+
+
+@router.get("/drill.pdf")
+def drill_pdf(request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
+    from ..bank import drill, taxonomy
+
+    a = _drill_args(request.query_params)
+    subs = taxonomy.load()["subs"]
+    a["cur"], a["rev"] = [x for x in a["cur"] if x in subs], [x for x in a["rev"] if x in subs]
+    if not a["cur"]:
+        raise HTTPException(400, "이번 단원 문법을 하나 이상 골라 주세요.")
+    r = drill.build(db, **a)
+    if not r["sections"]:
+        raise HTTPException(400, "조건에 맞는 짧은 문항이 없어요. 다른 문법을 고르거나 형식·난이도를 넓혀 보세요.")
+    title = str(request.query_params.get("title") or "").strip()[:60] or "문법 드릴"
+    names = " · ".join(subs[x]["label"] for x in a["cur"][:4]) + (f" 외 {len(a['cur']) - 4}" if len(a["cur"]) > 4 else "")
+    ctx = {"academy": db.get(Academy, teacher.academy_id), "doc_title": title, "title": title, "names": names, "rev": bool(a["rev"]), "r": r}
+    return Response(render_pdf("pdf/drill.html", ctx), media_type="application/pdf",
+                    headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote(title)}.pdf"})
