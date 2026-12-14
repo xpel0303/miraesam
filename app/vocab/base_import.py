@@ -1,6 +1,6 @@
 """기본 단어장 올리기: 엑셀(.xlsx, 또는 그걸 묶은 .zip)의 '단어장' 시트 → 단어장.
 
-시트 모양 (원장님 단계별 단어장): 1행 제목, 4행 머리글 Day | 번호 | 표제어 | 품사 | 뜻 | 교과서 예문 | …
+시트 모양 (원장님 단계별 단어장): 1행 제목, 4행 머리글 Day | 번호 | 표제어 | 품사 | 뜻 | 교과서 예문 | … (동의어·유의어 / 반의어 칸이 있으면 syn·ant 로)
 Day 는 단어의 src("Day 01")로 넣어서, 시험지·숙제의 '지문별 고르기'가 그대로 'Day 고르기'가 됨.
 """
 import io
@@ -41,6 +41,7 @@ def parse_xlsx(data: bytes, filename: str = "") -> dict | None:
         if src and src not in days:
             days.append(src)
         words.append({"word": word, "pos": get("품사"), "meaning": get("뜻", "의미"),
+                      "syn": get("동의어", "유의어"), "ant": get("반의어"),
                       "example": re.sub(r"^[★☆*]\s*", "", get("교과서 예문", "예문")), "src": src})
     wb.close()
     if head is None or not words:
