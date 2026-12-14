@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ w.title }} · {{ APP_NAME }}{% endblock %}
+{% block main %}
+<p class="small"><a href="/writing">라이팅 구조</a></p>
+<h1>{{ w.title }}</h1>
+<p class="lead">{{ spec.GRADE_NAME.get(w.grade, "") }} · {{ spec.LEVELS[d.level or spec.level_of(w.grade)].name }} 구조 · {{ w.teacher.name if w.teacher else "" }} · {{ w.created_at|kst("%Y-%m-%d") }}</p>
+{% if busy %}<div class="job" data-job-id="{{ job.id }}" data-reload></div>
+{% elif w.status == "failed" %}<div class="flash error" role="alert">{{ w.error or (job.error if job else "") }}</div>{% endif %}
+{% if w.status == "done" %}
+<section class="panel">
+  <div class="panel-head"><h2>내보내기</h2></div>
+  <div class="actions">
+    {% if w.file_id %}<a class="btn" href="/files/{{ w.file_id }}" target="_blank" rel="noopener">학생 워크시트 PDF</a>{% endif %}
+    {% if w.options.key_file_id %}<a class="btn ghost" href="/files/{{ w.options.key_file_id }}" target="_blank" rel="noopener">선생님용 (예시 글)</a>{% endif %}
+    <a class="btn" href="/homework/new?src=writing:{{ w.id }}">숙제로 내기</a>
+    <a class="btn ghost" href="/essay/new?writing={{ w.id }}">종이로 쓴 글 사진 올려 첨삭</a>
+  </div>
+  {% if n_essays %}<p class="small" style="margin:8px 0 0">이 구조로 쓴 글 {{ n_essays }}편 · <a href="/essay?writing={{ w.id }}">첨삭 모아 보기</a></p>{% endif %}
+</section>
+<section class="panel">
+  <div class="qbox"><b>{{ d.topic.q }}</b><span>{{ d.topic.ko }}</span></div>
+  {% if d.points %}<h3>지문에서 가져올 내용</h3><ul>{% for x in d.points %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+  <div class="sides">{% for sd in d.sides %}<div><h3>{{ sd.label }}</h3><ul>{% for i in sd.ideas %}<li>{{ i.en }} <span class="muted small">{{ i.ko }}</span></li>{% endfor %}</ul></div>{% endfor %}</div>
+  <h3>구조</h3>
+  {% for p in d.parts %}<div class="part"><b>{{ loop.index }}. {{ p.name }}</b> <span class="muted small">{{ p.ko }} · {{ p.goal }}</span>
+    {% for fr in p.frames %}<div class="fr">{{ fr }}</div>{% endfor %}{% if p.tip %}<div class="small" style="color:#C45F0A">TIP · {{ p.tip }}</div>{% endif %}</div>{% endfor %}
+  {% if d.connectors %}<p class="small">연결어: {% for c in d.connectors %}<span class="tag">{{ c.en }}</span> {% endfor %}</p>{% endif %}
+  {% if d.model %}<details><summary>예시 글 (선생님용)</summary><div class="model">{% for p in d.model.split("\n\n") %}<p>{{ p }}</p>{% endfor %}</div><p class="small muted">{{ d.model_ko }}</p></details>{% endif %}
+</section>
+{% endif %}
+<details class="panel"><summary>지문</summary>{% for p in w.passage.split("\n\n") %}<p>{{ p }}</p>{% endfor %}</details>
+{% if not busy %}<div class="actions"><form method="post" action="/writing/{{ w.id }}/regenerate" onsubmit="return confirm('구조를 새로 만들까요?')"><button class="btn ghost small" type="submit">구조 다시 만들기</button></form>
+<form method="post" action="/writing/{{ w.id }}/delete" onsubmit="return confirm('지울까요?')"><button class="btn danger small" type="submit">지우기</button></form></div>{% endif %}
+<style>.qbox{background:#1B2A5C;color:#fff;border-radius:12px;padding:12px 16px;margin-bottom:10px}.qbox b{display:block;font-size:17px}.qbox span{opacity:.85;font-size:14px}
+.sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.part{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0}.fr{background:var(--fill);border-left:3px solid #3E5BB0;border-radius:4px;padding:3px 10px;margin:4px 0;font-size:14px}
+.model{border:1.5px solid #E07A1F;border-radius:10px;padding:8px 14px;margin-top:6px}</style>
+<script>
+  document.addEventListener("job:done", (ev) => { if (ev.target.matches("[data-reload]")) setTimeout(() => location.reload(), 600); });
+  const watch = document.querySelector("[data-reload]");
+  if (watch) new MutationObserver(() => { if (watch.classList.contains("failed")) setTimeout(() => location.reload(), 1500); }).observe(watch, { attributes: true, attributeFilter: ["class"] });
+</script>
+{% endblock %}

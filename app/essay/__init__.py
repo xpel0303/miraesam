@@ -44,13 +44,14 @@ markup 규칙 (가장 중요)
 - type: grammar(문법) / spelling(철자) / word(어휘 선택) / style(더 자연스러운 표현) / punct(문장부호) / content(생각 넓히기 질문)."""
 
 
-def prompt(text: str, *, grade: str, lang: str, topic: str = "", title: str = "") -> str:
+def prompt(text: str, *, grade: str, lang: str, topic: str = "", title: str = "", guide: str = "") -> str:
     g = GRADE_NAME.get(grade, "중2")
     lang_rule = {"ko": "설명은 모두 한국어로.", "en": "Write all explanations in simple English.",
                  "both": "설명은 한국어로 쓰고, 핵심 용어·고친 표현은 영어를 함께."}.get(lang, "설명은 모두 한국어로.")
     n_mark = "8~15" if grade.startswith("e") else ("12~22" if grade.startswith("m") else "15~28")
     return f"""[학생] {g} · 설명 언어: {LANGS.get(lang, '한국어')} — {lang_rule}
 [글 주제/과제] {topic or title or '(주어지지 않음 — 글에서 짐작)'}
+{('[미리 준 글 구조 — 이 구조대로 썼는지도 봐 주세요 (빠진 칸이 있으면 보완할 점·체크리스트에)]' + chr(10) + guide) if guide else ''}
 
 [학생 글]
 {text}

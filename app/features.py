@@ -32,6 +32,7 @@ FEATURES: list[Feature] = [
     Feature("textbook", "본문 워크북 (10단계)", "수업 자료", "본문 해석지·빈칸(우리말/영문)·해석·이야기 순서배열·어법 선택·어색한 곳·순서배열·영작·Check + 정답", 2, True, "/textbook"),
     Feature("analysis", "지문 분석", "수업 자료", "문장별 구문 분석·해석·어휘·어법 포인트", 2, True, "/analysis"),
     Feature("reading", "구조 독해 워크시트", "수업 자료", "지문 + 수준(초등 끊어 읽기·중등 구조 독해·고등 논리 독해) → 학생용 워크시트·정답지", 2, True, "/reading"),
+    Feature("writing", "라이팅 구조", "수업 자료", "지문 → 학년에 맞는 '내 생각 쓰기' 구조(질문·아이디어·문장 틀·연결어) 워크시트, 숙제로 내면 학생 글을 첨삭으로", 2, True, "/writing"),
     Feature("essay", "에세이 첨삭", "수업 자료", "손글씨 에세이 사진 → AI 받아쓰기, 잘한 점·보완할 점, 질문으로 생각 넓히기, 문장별 첨삭, 루브릭, 2차 수정 체크리스트 (PDF)", 2, True, "/essay"),
     Feature("comprehension", "내용이해 워크북", "수업 자료", "OX 한글·영어, 목표어법 작문, 단어 뜻 쓰기", 2, True, "/comprehension"),
     Feature("variant", "변형문제", "수업 자료", "빈칸·순서·삽입·요약 등 수능 유형 변형문제", 2, True, "/variant"),

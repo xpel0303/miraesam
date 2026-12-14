@@ -114,6 +114,8 @@ def fake_generate(prompt: str, *, system: str | None = None, json_mode: bool = F
                                                          "terms": ["지속가능성"]} for k, i in enumerate(ids)]}, ensure_ascii=False)
     if system and "영어 에세이를 한 줄씩 받아쓰는" in system:
         return {"title": "Skiing in Dubai", "text": "I imagine skiing in a desert where it has located inside shopping mall. In skiing in the shoppingmall is a smart. Because in Dubai we can't kind snow in Dubai easily.\n\nPeople are almost reach so when they want to go skiing. Then they just buy the flight tickets to Alaska. I still beleive that the dubai people is smart."}
+    if system and "라이팅 구조 설계 선생님" in system:
+        return _writing(prompt)
     if system and "에세이 첨삭 선생님" in system:
         return _essay(prompt)
     if system and "미래샘 영어연구소 양식" in system:
@@ -547,3 +549,21 @@ def _essay(prompt: str) -> dict:
                        {"orig": "dubai people is", "fix": "Dubai people are", "type": "grammar", "note": "[가짜] 고유명사 대문자, people은 복수"}],
             "rubric": [{"name": c, "level": 1 + k % 4, "evidence": "[가짜] 글에서 근거", "next": "[가짜] 다음 단계"} for k, c in enumerate(CRITERIA)],
             "checklist": ["[가짜] 주어-동사 수 일치 다시 보기", "[가짜] 두 번째 문단에 근거 하나 더", "[가짜] 고유명사 대문자 확인", "[가짜] 마지막 문장에 내 생각 정리"]}
+
+
+def _writing(prompt: str) -> dict:
+    elem = "(초등)" in prompt
+    high = "(고등)" in prompt
+    names = [("My Opinion", "내 생각"), ("Reason & Example", "이유와 예"), ("Closing", "마무리")] if elem else \
+        ([("Introduction", "처음"), ("Body 1", "근거 1"), ("Body 2", "근거 2"), ("Counterargument", "반론"), ("Conclusion", "끝")] if high else
+         [("Introduction", "처음"), ("Body 1", "이유 1"), ("Body 2", "이유 2"), ("Conclusion", "끝")])
+    return {"topic": {"q": "[가짜] Should students have a class garden?", "ko": "[가짜] 학생들이 학급 텃밭을 가져야 할까?"},
+            "points": ["[가짜] 텃밭은 책임감을 길러 준다", "[가짜] 채소를 직접 기르면 편식이 줄어든다"],
+            "sides": [{"label": "Yes · 찬성", "ideas": [{"en": "learn responsibility", "ko": "책임감"}, {"en": "eat healthy food", "ko": "건강한 음식"}, {"en": "work as a team", "ko": "협동"}]},
+                      {"label": "No · 반대", "ideas": [{"en": "takes too much time", "ko": "시간이 많이 듦"}, {"en": "bugs and dirt", "ko": "벌레와 흙"}, {"en": "costs money", "ko": "비용"}]}],
+            "vocab": [{"en": "responsibility", "ko": "책임감"}, {"en": "grow vegetables", "ko": "채소를 기르다"}, {"en": "in my opinion", "ko": "내 생각에는"}, {"en": "benefit", "ko": "이점"}],
+            "parts": [{"name": n, "ko": k, "goal": f"[가짜] {k}에서 할 일", "frames": ["In my opinion, students ______ because ______.", "For example, ______."], "tip": "[가짜] 한 문장에 한 생각", "lines": 3 if elem else 5} for n, k in names],
+            "connectors": [{"en": "First,", "ko": "첫째로"}, {"en": "Also,", "ko": "또한"}, {"en": "For example,", "ko": "예를 들어"}, {"en": "In conclusion,", "ko": "결론적으로"}],
+            "checklist": ["[가짜] 내 의견을 첫 문장에 썼나요?", "[가짜] 이유마다 예가 있나요?", "[가짜] 연결어를 2개 이상 썼나요?", "[가짜] 마지막에 의견을 다시 말했나요?"],
+            "model": "[가짜] In my opinion, students should have a class garden. First, they can learn responsibility.\n\nFor example, they water the plants every day. In conclusion, a class garden is a great idea.",
+            "model_ko": "[가짜] 내 생각에 학생들은 학급 텃밭을 가져야 한다…"}

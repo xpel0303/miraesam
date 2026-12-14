@@ -1063,6 +1063,32 @@ class Essay(Base):
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     file_id: Mapped[int | None] = mapped_column(ForeignKey("stored_files.id"), nullable=True)
     last_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 숙제로 낸 라이팅이면: 학생·숙제·할 일 번호 (options 에 writing_id, task, draft, released)
+    student_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    homework_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+    teacher: Mapped["Teacher | None"] = relationship()
+
+
+class WritingSet(Base):
+    """라이팅 구조: 지문 하나 → 의견 글 스캐폴딩. data: writing.clean 결과, options: {key_file_id, topic}"""
+
+    __tablename__ = "writing_sets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    academy_id: Mapped[int] = mapped_column(ForeignKey("academies.id"), index=True)
+    teacher_id: Mapped[int | None] = mapped_column(ForeignKey("teachers.id"), nullable=True)
+    title: Mapped[str] = mapped_column(String(120))
+    grade: Mapped[str] = mapped_column(String(4), default="m2")
+    passage: Mapped[str] = mapped_column(Text, default="")
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    options: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(20), default="waiting")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    file_id: Mapped[int | None] = mapped_column(ForeignKey("stored_files.id"), nullable=True)
+    last_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 

@@ -1,0 +1,89 @@
+{% extends "student/_base.html" %}
+{% block title %}{{ t.title }} · {{ APP_NAME }}{% endblock %}
+{% block body %}
+<p class="small muted" style="margin:0"><a href="/s/{{ code }}/hw/{{ h.id }}">{{ h.title }}</a></p>
+<h1 style="font-size:1.25rem;margin-bottom:4px">내 생각 쓰기</h1>
+<div class="wq"><span class="ey">WRITING QUESTION</span><b>{{ t.topic.q }}</b><span>{{ t.topic.ko }}</span></div>
+{% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
+
+{% if fb %}
+<section class="student-card wfb">
+  <h2 class="wh">선생님 첨삭 <span class="small muted">{{ fb.options.draft or 1 }}차 글</span></h2>
+  {% include "essay/_report.html" %}
+</section>
+{% endif %}
+
+{% if waiting %}
+<section class="student-card"><p style="margin:0"><b>{{ last.options.draft or 1 }}차 글을 냈어요.</b> 선생님이 첨삭을 확인하고 보내 주면 여기에 나와요. 🙂</p>
+  {% if last.text %}<details style="margin-top:8px"><summary class="small">내가 쓴 글 보기</summary><div class="mine">{% for p in last.text.split("\n\n") %}<p>{{ p }}</p>{% endfor %}</div></details>{% endif %}</section>
+{% elif can_write %}
+<details class="student-card" {% if not fb %}open{% endif %}><summary><b>STEP 1 · 지문 읽기</b></summary>
+  <div class="ps">{% for p in t.passage.split("\n\n") %}<p>{{ p }}</p>{% endfor %}</div></details>
+
+<details class="student-card" {% if not fb %}open{% endif %}><summary><b>STEP 2 · 생각 꺼내기</b> <span class="small muted">입장을 고르고 이유를 골라요</span></summary>
+  {% if t.points %}<p class="small" style="margin:8px 0 2px"><b>지문에서 가져올 수 있는 내용</b></p><ul class="small">{% for x in t.points %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+  <div class="sides">{% for sd in t.sides %}<div class="side"><b>{{ sd.label }}</b><ul>{% for x in sd.ideas %}<li>{{ x.en }} <span class="muted">{{ x.ko }}</span></li>{% endfor %}</ul></div>{% endfor %}</div>
+  {% if t.vocab %}<p class="small" style="margin:8px 0 4px"><b>쓸 만한 단어</b></p><div class="chips">{% for v in t.vocab %}<span>{{ v.en }} <i>{{ v.ko }}</i></span>{% endfor %}</div>{% endif %}
+</details>
+
+<form method="post" action="/s/{{ code }}/hw/{{ h.id }}/{{ i }}/writing" enctype="multipart/form-data" id="wf">
+  <div class="tabs"><button type="button" class="on" data-tab="type">✏️ 여기에 쓰기</button><button type="button" data-tab="photo">📷 종이에 쓴 글 사진</button></div>
+  <div data-pane="type">
+    {% if fb %}<p class="small" style="margin:6px 0">첨삭을 보고 <b>{{ draft }}차 글</b>로 고쳐 써요. 이전 글이 칸에 들어가 있어요.</p>{% endif %}
+    {% if t.connectors %}<div class="chips" style="margin:8px 0">{% for c in t.connectors %}<button type="button" class="chip" data-ins="{{ c.en }} ">{{ c.en }} <i>{{ c.ko }}</i></button>{% endfor %}</div>{% endif %}
+    {% set prev = (last.text.split("\n\n") if (fb and last and last.text) else []) %}
+    {% for p in t.parts %}<div class="student-card part">
+      <div class="phd"><span class="no">{{ loop.index }}</span><b>{{ p.name }}</b> <span class="muted small">{{ p.ko }}</span></div>
+      <p class="small" style="margin:2px 0 6px">{{ p.goal }}</p>
+      {% for fr in p.frames %}<button type="button" class="frame" data-frame="{{ fr }}" title="눌러서 칸에 넣기">{{ fr }}</button>{% endfor %}
+      {% if p.tip %}<p class="small tip">TIP · {{ p.tip }}</p>{% endif %}
+      <textarea name="part" rows="{{ 3 if level.name == '초등' else 4 }}" placeholder="여기에 영어로 써요. 회색 문장 틀을 누르면 칸에 들어가요.">{{ prev[loop.index0] if prev|length > loop.index0 else "" }}</textarea>
+    </div>{% endfor %}
+    <p class="small muted" id="wc"></p>
+  </div>
+  <div data-pane="photo" hidden>
+    <p class="small">종이 워크시트에 쓴 글을 사진으로 올려요 ({{ 4 }}장까지). 글씨가 잘 보이게 밝은 곳에서 찍어요.</p>
+    <input type="file" name="photos" accept="image/*" multiple capture="environment">
+  </div>
+  {% if t.checklist %}<div class="student-card"><b class="small">내기 전에 점검</b>{% for x in t.checklist %}<label class="ck"><input type="checkbox"> {{ x }}</label>{% endfor %}</div>{% endif %}
+  <button class="btn" type="submit" style="width:100%;padding:12px" id="go">{{ draft }}차 글 내기</button>
+</form>
+{% else %}
+<section class="student-card"><p style="margin:0">{{ max_drafts }}번 다 냈어요. 수고했어요! 👏</p></section>
+{% endif %}
+<p style="margin-top:16px"><a class="btn ghost" href="/s/{{ code }}/hw/{{ h.id }}">숙제 목록</a></p>
+<style>
+{% include "essay/_report_css.html" %}
+.wq{background:#1B2A5C;color:#fff;border-radius:14px;padding:12px 16px;margin:8px 0 12px}.wq .ey{display:block;font-size:10px;letter-spacing:1px;color:#F6B36B;font-weight:800}.wq b{display:block;font-size:1.05rem;margin:2px 0}.wq span:last-child{font-size:.85rem;opacity:.85}
+.student-card{margin:10px 0}.ps p,.mine p{line-height:1.7;margin:6px 0}.sides{display:grid;grid-template-columns:1fr 1fr;gap:8px}.side{background:var(--fill,#f4f5fa);border-radius:10px;padding:8px 10px;font-size:.9rem}.side ul{margin:4px 0 0;padding-left:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips span,.chip{background:#EEF0F7;border:0;border-radius:8px;padding:3px 9px;font-size:.85rem;color:#1B2A5C}.chips i,.chip i{font-style:normal;color:#777;font-size:.8em}
+.tabs{display:flex;gap:6px;margin:14px 0 4px}.tabs button{flex:1;border:1.5px solid var(--line,#ddd);background:#fff;border-radius:10px;padding:9px;font-weight:700}.tabs button.on{border-color:#1B2A5C;background:#1B2A5C;color:#fff}
+.part .phd{display:flex;align-items:center;gap:6px}.part .no{background:#E07A1F;color:#fff;border-radius:99px;width:22px;height:22px;display:inline-grid;place-items:center;font-size:12px;font-weight:800}
+.frame{display:block;width:100%;text-align:left;background:#F4F5FA;border:0;border-left:3px solid #3E5BB0;border-radius:6px;padding:5px 10px;margin:4px 0;font-size:.9rem;color:#2b3354}
+.tip{color:#C45F0A;margin:4px 0}.part textarea{width:100%;margin-top:6px;font-size:1rem;line-height:1.6}
+.ck{display:flex;gap:8px;align-items:flex-start;font-weight:400;font-size:.9rem;margin:6px 0}.ck input{width:auto;margin-top:4px}
+.wfb{border:2px solid #E07A1F}.wh{font-size:1.1rem;margin:0 0 8px}.wfb .er-two{grid-template-columns:1fr}.wfb .er-rub{font-size:12px}
+</style>
+{% endblock %}
+{% block script %}
+<script>
+  const f = document.getElementById("wf");
+  if (f) {
+    let cur = null;
+    f.querySelectorAll("textarea").forEach(t => t.addEventListener("focus", () => cur = t));
+    function put(t, s) { const a = t.selectionStart ?? t.value.length; t.value = t.value.slice(0, a) + s + t.value.slice(t.selectionEnd ?? a); t.focus(); const p = a + s.length; t.setSelectionRange(p, p); count(); }
+    f.querySelectorAll("[data-frame]").forEach(b => b.addEventListener("click", () => { const t = b.closest(".part").querySelector("textarea"); put(t, (t.value && !/\s$/.test(t.value) ? " " : "") + b.dataset.frame + " "); }));
+    f.querySelectorAll("[data-ins]").forEach(b => b.addEventListener("click", () => { const t = cur || f.querySelector("textarea"); put(t, (t.value && !/\s$/.test(t.value) ? " " : "") + b.dataset.ins); }));
+    const wc = document.getElementById("wc");
+    function count() { const n = [...f.querySelectorAll("textarea")].map(t => t.value.trim().split(/\s+/).filter(Boolean).length).reduce((a, b) => a + b, 0); if (wc) wc.textContent = `지금 ${n}단어 · 목표 {{ level.words }}단어`; }
+    f.addEventListener("input", count); count();
+    f.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => {
+      f.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("on", x === b));
+      f.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== b.dataset.tab); }));
+    f.addEventListener("submit", (e) => { const typed = [...f.querySelectorAll("textarea")].some(t => t.value.trim()); const photo = f.querySelector("[name=photos]").files.length;
+      if (!typed && !photo) { e.preventDefault(); alert("글을 쓰거나 사진을 올려 주세요."); return; }
+      if (!confirm("이대로 낼까요? 내고 나면 선생님 첨삭이 올 때까지 고칠 수 없어요.")) { e.preventDefault(); return; }
+      const g = document.getElementById("go"); g.disabled = true; g.textContent = "내는 중…"; });
+  }
+</script>
+{% endblock %}

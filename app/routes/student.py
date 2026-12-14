@@ -411,6 +411,9 @@ def hw_task(code: str, hid: int, i: int, request: Request, db: Session = Depends
         if lt is None or lt.academy_id != s.academy_id:
             raise HTTPException(404, "레벨테스트가 지워졌어요. 선생님께 알려 주세요.")
         return RedirectResponse(f"/lt/r/{start_for_student(db, s, lt).key}", status_code=303)
+    if t["kind"] == "writing":
+        from .student_writing import writing_page
+        return writing_page(request, db, s, h, i, t)
     if t["kind"] == "ox":
         items = [{"q": x["q"], "p": x["p"]} for x in t["items"]]  # 정답은 보내지 않음
         return render(request, "student/hw_ox.html", _ctx(db, s, h=h, i=i, t=t, items=items))

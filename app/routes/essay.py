@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from .. import essay as spec
+from .. import writing as wspec
 from ..db import get_db
 from ..jobs import enqueue
 from ..models import Essay, Job, StoredFile, Teacher
@@ -56,16 +57,35 @@ def _photos(files: list[tuple[str, bytes]]) -> list[bytes]:
     return [pages.to_jpeg(pages.normalize(im), quality=82) for im in raw]
 
 
+def need_review(e: Essay) -> bool:
+    return bool(e.homework_id and e.status == "done" and not (e.options or {}).get("released"))
+
+
 @router.get("")
-def index(request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
-    rows = list(db.execute(select(Essay).options(selectinload(Essay.teacher)).where(Essay.academy_id == teacher.academy_id)
-                           .order_by(Essay.id.desc()).limit(200)).scalars())
-    return render(request, "essay/index.html", _ctx(teacher, rows=rows))
+def index(request: Request, writing: str = "", todo: str = "", teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
+    q = select(Essay).options(selectinload(Essay.teacher)).where(Essay.academy_id == teacher.academy_id)
+    if writing.isdigit():
+        q = q.where(Essay.options["writing_id"].as_integer() == int(writing))
+    rows = list(db.execute(q.order_by(Essay.id.desc()).limit(300)).scalars())
+    n_todo = sum(1 for e in rows if need_review(e))
+    if todo == "1":
+        rows = [e for e in rows if need_review(e)]
+    return render(request, "essay/index.html", _ctx(teacher, rows=rows, n_todo=n_todo, todo=todo == "1", need_review=need_review,
+                                                    wfilter=int(writing) if writing.isdigit() else None))
+
+
+def _writing(db, teacher, wid) -> "WritingSet | None":
+    from ..models import WritingSet
+    w = db.get(WritingSet, wid) if wid else None
+    return w if (w and w.academy_id == teacher.academy_id and w.status == "done") else None
 
 
 @router.get("/new")
-def new(request: Request, teacher: Teacher = Depends(current_teacher)):
-    return render(request, "essay/new.html", _ctx(teacher, form={"grade": "m2", "lang": "ko", "sections": spec.SECTION_KEYS}))
+def new(request: Request, writing: str = "", teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
+    w = _writing(db, teacher, int(writing)) if writing.isdigit() else None
+    form = {"grade": w.grade if w else "m2", "lang": "ko", "sections": spec.SECTION_KEYS,
+            "topic": (w.data or {}).get("topic", {}).get("q", "") if w else "", "writing_id": w.id if w else ""}
+    return render(request, "essay/new.html", _ctx(teacher, form=form, w=w))
 
 
 @router.post("")
@@ -99,7 +119,7 @@ async def create(request: Request, teacher: Teacher = Depends(current_teacher), 
             photos = await asyncio.to_thread(_photos, got)
         except Exception as e:  # noqa: BLE001
             errors.append(f"사진을 읽지 못했어요: {e}")
-    form = {"grade": grade, "lang": lang, "sections": sections, "student_name": name, "topic": topic, "text": text}
+    form = {"grade": grade, "lang": lang, "sections": sections, "student_name": name, "topic": topic, "text": text, "writing_id": f.get("writing_id") or ""}
     if errors:
         return render(request, "essay/new.html", _ctx(teacher, form=form, errors=errors), 400)
     ids = []
@@ -109,8 +129,10 @@ async def create(request: Request, teacher: Teacher = Depends(current_teacher), 
         db.flush()
         ids.append(sf.id)
     title = str(f.get("title") or "").strip()[:120] or (f"{name} 에세이" if name else "에세이 첨삭")
+    w = _writing(db, teacher, int(f.get("writing_id"))) if str(f.get("writing_id") or "").isdigit() else None
+    extra = {"writing_id": w.id, "guide": wspec.guide_text(w.data)} if w else {}
     e = Essay(academy_id=teacher.academy_id, teacher_id=teacher.id, title=title, student_name=name, text=text,
-              options={"grade": grade, "lang": lang, "topic": topic, "sections": sections, "photos": ids},
+              options={"grade": grade, "lang": lang, "topic": topic, "sections": sections, "photos": ids, **extra},
               status="reading" if (ids and not text) else "making")
     db.add(e)
     db.commit()
@@ -124,8 +146,70 @@ def detail(eid: int, request: Request, teacher: Teacher = Depends(current_teache
     job = db.get(Job, e.last_job_id) if e.last_job_id else None
     d = e.data or {}
     segs = spec.segments(e.text, d.get("markup") or []) if d else []
-    return render(request, "essay/detail.html", _ctx(teacher, e=e, job=job, busy=_busy(db, e), d=d, segs=segs,
+    hw, nxt = None, None
+    if e.homework_id:
+        from ..models import Homework
+        hw = db.get(Homework, e.homework_id)
+        others = [x for x in db.execute(select(Essay).where(Essay.academy_id == e.academy_id, Essay.homework_id.isnot(None))
+                                         .order_by(Essay.id)).scalars() if need_review(x) and x.id != e.id]
+        nxt = others[0].id if others else None
+    return render(request, "essay/detail.html", _ctx(teacher, e=e, job=job, busy=_busy(db, e), d=d, segs=segs, hw=hw, next_id=nxt,
                                                     sections=(e.options or {}).get("sections") or spec.SECTION_KEYS))
+
+
+def _lines(v) -> list[str]:
+    return [x for x in (" ".join(t.split()) for t in str(v or "").splitlines()) if x]
+
+
+@router.post("/{eid}/edit")
+async def edit(eid: int, request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
+    """선생님이 AI 첨삭을 고치기 (총평·잘한 점·보완할 점·질문·체크리스트, 문장별 첨삭 고치기/빼기) → PDF 다시."""
+    e = _own(db, eid, teacher)
+    if _busy(db, e) or e.status != "done":
+        return _go(f"/essay/{eid}")
+    f = await request.form()
+    d = dict(e.data or {})
+    d["final_comment"] = " ".join(str(f.get("final_comment") or "").split())[:900]
+    for k, n in (("strengths", 3), ("improve", 3), ("questions", 3), ("checklist", 6)):
+        d[k] = _lines(f.get(k))[: n + 2]
+    marks = []
+    for k, m in enumerate(d.get("markup") or []):
+        if f.get(f"m{k}_del") == "1":
+            continue
+        m = dict(m)
+        if f.get(f"m{k}_note") is not None:
+            m["note"] = " ".join(str(f.get(f"m{k}_note")).split())[:300] or m["note"]
+            m["fix"] = " ".join(str(f.get(f"m{k}_fix") or "").split())[:200]
+            if not m["fix"] and m["type"] != "content":
+                continue
+        marks.append(m)
+    d["markup"] = marks
+    e.data = d
+    e.options = {**(e.options or {}), "edited": True}
+    _start(db, e, teacher, "essay_render", f"첨삭 고침 · {e.title}")
+    flash(request, "첨삭을 고쳤어요. PDF도 새로 만들어요.")
+    return _go(f"/essay/{eid}")
+
+
+@router.post("/{eid}/release")
+def release(eid: int, request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
+    """숙제로 낸 글: 학생에게 첨삭 보내기 / 보내기 취소."""
+    e = _own(db, eid, teacher)
+    if not e.homework_id or e.status != "done":
+        return _go(f"/essay/{eid}")
+    on = not (e.options or {}).get("released")
+    e.options = {**(e.options or {}), "released": on}
+    db.commit()
+    if on and e.student_id:
+        from .. import push
+        hid, task = e.homework_id, (e.options or {}).get("task", 0)
+        push.in_background(push.notify_students, [e.student_id], "첨삭이 왔어요 ✍️", "선생님이 내 글을 첨삭했어요. 보고 고쳐 써 봐요!",
+                           lambda st: f"/s/{st.access_code}/hw/{hid}/{task}")
+        flash(request, "학생에게 첨삭을 보냈어요. 학생 숙제 화면에 바로 보여요.")
+    else:
+        flash(request, "보내기를 취소했어요. 학생 화면에서 첨삭이 안 보여요.")
+    nxt = request.query_params.get("next")
+    return _go(nxt if nxt and nxt.startswith("/essay") else f"/essay/{eid}")
 
 
 @router.post("/{eid}/redo")

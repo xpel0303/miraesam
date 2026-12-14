@@ -75,7 +75,7 @@ def build(ctx: JobContext) -> dict:
         d = None
         for _ in range(2):
             raw = llm.generate(key, spec.prompt(text, grade=opts.get("grade") or "m2", lang=opts.get("lang") or "ko",
-                                                topic=opts.get("topic") or "", title=title),
+                                                topic=opts.get("topic") or "", title=title, guide=opts.get("guide") or ""),
                                system=spec.SYSTEM, model=model, json_mode=True, temperature=0.4, max_tokens=12000 + 3 * len(text))
             d = spec.clean(raw, text)
             if spec.enough(d):

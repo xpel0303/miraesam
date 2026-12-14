@@ -4,6 +4,15 @@
 <p class="small"><a href="/essay">에세이 첨삭</a></p>
 <h1>{{ e.title }}</h1>
 <p class="lead">{% if e.student_name %}{{ e.student_name }} · {% endif %}{{ spec.GRADE_NAME.get(e.options.grade, "") }} · 설명 {{ spec.LANGS.get(e.options.lang, "") }} · {{ e.teacher.name if e.teacher else "" }} · {{ e.created_at|kst("%Y-%m-%d") }}</p>
+{% if hw %}<div class="hwbar">
+  <div><b>숙제로 낸 글</b> · {{ hw.title }} · {{ e.options.draft or 1 }}차 글
+    {% if e.options.released %}<span class="tag ok">학생에게 보냄</span>{% elif e.status == "done" %}<span class="tag warn">선생님 확인 필요</span>{% endif %}</div>
+  <div class="actions">
+    {% if e.status == "done" and not busy %}<form method="post" action="/essay/{{ e.id }}/release{% if next_id and not e.options.released %}?next=/essay/{{ next_id }}{% endif %}">
+      {% if e.options.released %}<button class="btn ghost small" type="submit">보내기 취소</button>{% else %}<button class="btn" type="submit">확인했어요 · 학생에게 보내기{% if next_id %} → 다음 글{% endif %}</button>{% endif %}</form>{% endif %}
+    <a class="btn ghost small" href="/homework/{{ hw.id }}#grid">숙제 표로</a></div>
+  <p class="small muted" style="margin:4px 0 0">아래 '첨삭 고치기'에서 AI 첨삭을 다듬은 뒤 보내세요. 보내면 학생 숙제 화면에 첨삭이 보이고, 학생은 고쳐서 다음 차 글을 낼 수 있어요.</p>
+</div>{% endif %}
 {% if busy %}<div class="job" data-job-id="{{ job.id }}" data-reload></div>
   <p class="muted small">{% if e.status == "reading" %}AI가 손글씨를 한 줄씩 읽고 있어요.{% else %}잘한 점·보완할 점과 문장별 첨삭을 쓰고 있어요.{% endif %} 1~2분쯤 걸려요.</p>
 {% elif e.status == "failed" %}<div class="flash error" role="alert">{{ e.error or (job.error if job else "") }}</div>
@@ -23,6 +32,24 @@
 </section>
 {% endif %}
 
+{% if e.status == "done" and d and not busy %}
+<details class="panel" {% if hw and not e.options.released %}open{% endif %}><summary><b>첨삭 고치기</b> <span class="small muted">AI가 쓴 첨삭을 다듬어요 (한 줄에 하나씩)</span></summary>
+<form method="post" action="/essay/{{ e.id }}/edit" class="edit">
+  <div class="field"><label>총평</label><textarea name="final_comment" rows="3">{{ d.final_comment }}</textarea></div>
+  <div class="grid2">
+    <div class="field"><label>잘한 점</label><textarea name="strengths" rows="4">{{ d.strengths|join("\n") }}</textarea></div>
+    <div class="field"><label>보완할 점</label><textarea name="improve" rows="4">{{ d.improve|join("\n") }}</textarea></div>
+    <div class="field"><label>생각 넓히기 질문</label><textarea name="questions" rows="3">{{ d.questions|join("\n") }}</textarea></div>
+    <div class="field"><label>2차 수정 체크리스트</label><textarea name="checklist" rows="4">{{ d.checklist|join("\n") }}</textarea></div>
+  </div>
+  {% if d.markup %}<label>문장별 첨삭</label>
+  <div class="table-wrap"><table class="list mk"><thead><tr><th>#</th><th>학생 글</th><th>고친 표현</th><th>설명 / 질문</th><th>빼기</th></tr></thead><tbody>
+    {% for m in d.markup %}<tr><td>{{ loop.index }}</td><td class="small"><del>{{ m.orig }}</del> <span class="muted">{{ spec.TYPES[m.type] }}</span></td>
+      <td><input type="text" name="m{{ loop.index0 }}_fix" value="{{ m.fix }}"></td><td><input type="text" name="m{{ loop.index0 }}_note" value="{{ m.note }}"></td>
+      <td><input type="checkbox" name="m{{ loop.index0 }}_del" value="1" style="width:auto"></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+  <button class="btn" type="submit" style="margin-top:8px">고친 첨삭 저장</button>
+</form></details>
+{% endif %}
 {% if e.text %}
 <section class="panel">
   <h2>받아쓴 글</h2>
@@ -37,7 +64,8 @@
 {% if not busy %}<form method="post" action="/essay/{{ e.id }}/delete" onsubmit="return confirm('지울까요?')"><button class="btn danger small" type="submit">지우기</button></form>{% endif %}
 <style>
 {% include "essay/_report_css.html" %}
-.report{font-size:15px}.secs-form{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.secs-form label{font-weight:400;display:flex;gap:5px;align-items:center;font-size:14px}.secs-form input{width:auto;margin:0}
+.report{font-size:15px}.hwbar{border:2px solid #E07A1F;border-radius:12px;padding:10px 14px;margin:0 0 12px;background:#FFF8F1}.hwbar .actions{margin-top:6px}
+.tag.ok{background:#E6F4EA;color:#2E7D3A}.tag.warn{background:#FFF0DD;color:#C45F0A}.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 12px}.mk input{min-width:140px}.secs-form{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.secs-form label{font-weight:400;display:flex;gap:5px;align-items:center;font-size:14px}.secs-form input{width:auto;margin:0}
 .ph{display:flex;gap:10px;flex-wrap:wrap}.ph img{max-height:360px;max-width:100%;border-radius:8px;border:1px solid var(--line)}
 @media (max-width:640px){.er-two{grid-template-columns:1fr}.er-rub{font-size:12px}}
 </style>

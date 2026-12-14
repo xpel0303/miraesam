@@ -5,7 +5,9 @@
 <h1>새 에세이 첨삭</h1>
 <p class="lead">① 손글씨 사진 올리기 → ② 학년·설명 언어 고르기 → ③ 첨삭 만들기. 사진은 한 편에 {{ spec.MAX_PHOTOS }}장(쪽)까지, PDF도 돼요.</p>
 {% if errors %}<div class="flash error" role="alert">{% for x in errors %}{{ x }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+{% if w %}<div class="flash small">라이팅 구조 <b>{{ w.title }}</b>로 쓴 글이에요 — 정해 준 구조대로 썼는지도 함께 봐요.</div>{% endif %}
 <form method="post" action="/essay" enctype="multipart/form-data" id="essay-form">
+  <input type="hidden" name="writing_id" value="{{ form.writing_id or '' }}">
   <section class="panel">
     <h2><span class="step">1</span> 학생 글</h2>
     <div class="field"><label for="photos">손글씨 사진 <span class="hint">휴대폰으로 찍어서 바로 올려도 돼요</span></label>

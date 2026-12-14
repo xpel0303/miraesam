@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>{{ doc_title }}</title>
+<style>
+@font-face { font-family: "NSR"; font-weight: 400; src: url("{{ font_dir }}/NanumSquareRoundR.woff2"); }
+@font-face { font-family: "NSR"; font-weight: 700; src: url("{{ font_dir }}/NanumSquareRoundB.woff2"); }
+@font-face { font-family: "NSR"; font-weight: 800; src: url("{{ font_dir }}/NanumSquareRoundEB.woff2"); }
+@font-face { font-family: "Jua"; src: url("{{ font_dir }}/jua-korean.woff2"); }
+@font-face { font-family: "Jua"; src: url("{{ font_dir }}/jua-latin.woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+@page { size: A4; margin: 15mm 16mm 14mm;
+  @bottom-left { content: "미래샘 영어연구소 · Writing"; font-family: NSR; font-weight: 700; font-size: 8pt; color: #1B2A5C; }
+  @bottom-right { content: counter(page) " / " counter(pages); font-family: NSR; font-size: 8pt; color: #777; } }
+* { box-sizing: border-box; }
+html { font-family: NSR, sans-serif; font-size: {{ "11.5pt" if d.level == "elem" else "10.5pt" }}; line-height: 1.55; color: #1a1d29; }
+body { margin: 0; }
+.top { display: flex; align-items: center; gap: 12pt; border-bottom: 2pt solid #1B2A5C; padding-bottom: 6pt; }
+.top img { height: 24pt; } .top .t { flex: 1; }
+.top .ey { font-size: 7.5pt; font-weight: 800; letter-spacing: 1pt; color: #E07A1F; }
+.top h1 { font-family: Jua; font-weight: 400; font-size: 18pt; margin: 0; color: #1B2A5C; line-height: 1.2; }
+.top h1 .k { font-family: NSR; font-weight: 800; font-size: 9pt; background: #E07A1F; color: #fff; border-radius: 4pt; padding: 1pt 7pt; vertical-align: middle; }
+.top .sub { font-size: 8.5pt; color: #555; text-align: right; }
+.who { display: flex; gap: 8pt; margin: 6pt 0 8pt; font-size: 9pt; } .who span { border-bottom: 0.8pt solid #999; padding: 2pt 4pt; flex: 1; }
+h2 { font-family: Jua; font-weight: 400; font-size: 13pt; color: #1B2A5C; margin: 12pt 0 5pt; border-left: 4pt solid #E07A1F; padding-left: 7pt; break-after: avoid; }
+h2 small { font-family: NSR; font-size: 8.5pt; color: #666; margin-left: 6pt; }
+.passage { border: 0.8pt solid #c9cde0; border-radius: 5pt; padding: 8pt 11pt; line-height: 1.75; font-size: 0.95em; }
+.passage p { margin: 0 0 5pt; } .passage p:last-child { margin: 0; }
+.qbox { background: #1B2A5C; color: #fff; border-radius: 6pt; padding: 8pt 12pt; margin: 10pt 0 4pt; }
+.qbox .ey { font-size: 7pt; letter-spacing: 1pt; color: #F6B36B; font-weight: 800; }
+.qbox b { font-size: 1.15em; display: block; margin: 1pt 0; } .qbox span { font-size: 0.9em; opacity: .85; }
+.pts { margin: 0 0 4pt 16pt; padding: 0; } .pts li { margin: 1pt 0; }
+.pick { display: flex; gap: 10pt; align-items: center; margin: 6pt 0; font-weight: 700; } .pick > span { border: 1pt solid #9aa0b4; border-radius: 99pt; padding: 2pt 12pt; }
+.cb { display: inline-block; width: 9pt; height: 9pt; border: 1.2pt solid #1B2A5C; border-radius: 2pt; margin-right: 4pt; vertical-align: -1pt; }
+.sides { display: flex; gap: 8pt; } .side { flex: 1; border: 0.8pt solid #c9cde0; border-radius: 5pt; padding: 5pt 9pt; }
+.side h4 { margin: 0 0 3pt; font-size: 0.92em; color: #1B2A5C; } .side ul { margin: 0; padding-left: 14pt; } .side li { margin: 1pt 0; font-size: 0.92em; }
+.side li i { color: #666; font-style: normal; font-size: 0.88em; }
+.vocab { width: 100%; border-collapse: collapse; font-size: 0.9em; } .vocab td { border: 0.7pt solid #c9cde0; padding: 3pt 6pt; } .vocab td.en { font-weight: 700; color: #1B2A5C; }
+.ln { border-bottom: 0.7pt solid #aaa; height: {{ "11mm" if d.level == "elem" else "9.5mm" }}; }
+.chips { display: flex; flex-wrap: wrap; gap: 4pt; margin-bottom: 6pt; } .chips span { background: #EEF0F7; border-radius: 4pt; padding: 1pt 7pt; font-size: 0.88em; } .chips span i { color: #666; font-style: normal; font-size: 0.85em; }
+.part { border: 1pt solid #c9cde0; border-radius: 6pt; padding: 6pt 10pt 4pt; margin: 0 0 8pt; break-inside: avoid; }
+.part .hd { display: flex; align-items: center; gap: 6pt; }
+.part .no { background: #E07A1F; color: #fff; border-radius: 99pt; width: 15pt; height: 15pt; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.8em; }
+.part .nm { font-weight: 800; color: #1B2A5C; } .part .ko { font-size: 0.85em; color: #666; }
+.part .goal { font-size: 0.88em; color: #333; margin: 2pt 0 3pt; }
+.part .fr { background: #F4F5FA; border-left: 3pt solid #3E5BB0; border-radius: 3pt; padding: 2pt 8pt; margin: 2pt 0; font-size: 0.95em; color: #2b3354; }
+.part .tip { font-size: 0.8em; color: #C45F0A; margin: 2pt 0 0; }
+.ck { list-style: none; margin: 0; padding: 0; } .ck li { margin: 3pt 0; }
+.model { border: 1.2pt solid #E07A1F; border-radius: 6pt; padding: 8pt 12pt; line-height: 1.75; } .model p { margin: 0 0 5pt; }
+.mko { font-size: 0.88em; color: #555; margin-top: 6pt; }
+.pb { break-before: page; }
+.keep { break-inside: avoid; }
+</style></head><body>
+{% macro logo() %}{% if academy and academy.logo %}<img src="{{ academy.logo }}" alt="">{% else %}<img src="static/logo-word.png" alt="미래샘 영어연구소">{% endif %}{% endmacro %}
+<div class="top">{{ logo() }}<div class="t"><div class="ey">WRITING WORKSHEET</div><h1>내 생각 쓰기{% if key %} <span class="k">선생님용</span>{% endif %}</h1></div>
+  <span class="sub">{{ grade }} · {{ lv.name }} 구조<br>목표 {{ lv.words }}단어</span></div>
+<div class="who"><span>이름</span><span>날짜</span><span>반</span></div>
+
+<h2>STEP 1 · 지문 읽기<small>밑줄 치며 읽고, 쓸 만한 내용을 찾아요</small></h2>
+<div class="passage">{% for p in w.passage.split("\n\n") %}<p>{{ p }}</p>{% endfor %}</div>
+
+<div class="qbox keep"><div class="ey">WRITING QUESTION</div><b>{{ d.topic.q }}</b><span>{{ d.topic.ko }}</span></div>
+
+<h2>STEP 2 · 생각 꺼내기<small>내 입장을 고르고 이유를 골라요</small></h2>
+{% if d.points %}<div class="keep"><b style="font-size:.9em;color:#1B2A5C">지문에서 가져올 수 있는 내용</b><ul class="pts">{% for x in d.points %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
+<div class="pick">나의 선택: {% for sd in d.sides %}<span><span class="cb"></span>{{ sd.label }}</span>{% endfor %}</div>
+<div class="sides keep">{% for sd in d.sides %}<div class="side"><h4>{{ sd.label }} 아이디어</h4><ul>{% for i in sd.ideas %}<li>{{ i.en }} <i>{{ i.ko }}</i></li>{% endfor %}</ul></div>{% endfor %}</div>
+<div class="keep" style="margin-top:6pt"><b style="font-size:.9em;color:#1B2A5C">내 이유 메모 (우리말로 써도 돼요)</b><div class="ln"></div><div class="ln"></div></div>
+{% if d.vocab %}<div class="keep" style="margin-top:8pt"><b style="font-size:.9em;color:#1B2A5C">쓸 만한 단어 · 표현</b>
+<table class="vocab">{% for row in d.vocab|batch(2) %}<tr>{% for v in row %}<td class="en">{{ v.en }}</td><td>{{ v.ko }}</td>{% endfor %}</tr>{% endfor %}</table></div>{% endif %}
+
+<h2 class="pb">STEP 3 · 구조대로 쓰기<small>회색 문장 틀을 이어서 써요</small></h2>
+{% if d.connectors %}<div class="chips">{% for c in d.connectors %}<span>{{ c.en }} <i>{{ c.ko }}</i></span>{% endfor %}</div>{% endif %}
+{% for p in d.parts %}<div class="part">
+  <div class="hd"><span class="no">{{ loop.index }}</span><span class="nm">{{ p.name }}</span><span class="ko">{{ p.ko }}</span></div>
+  <div class="goal">{{ p.goal }}</div>
+  {% for fr in p.frames %}<div class="fr">{{ fr }}</div>{% endfor %}
+  {% if p.tip %}<div class="tip">TIP · {{ p.tip }}</div>{% endif %}
+  {% for i in range(p.lines) %}<div class="ln"></div>{% endfor %}
+</div>{% endfor %}
+
+{% if d.checklist %}<h2>STEP 4 · 스스로 점검<small>다 쓰고 체크해요</small></h2>
+<ul class="ck keep">{% for x in d.checklist %}<li><span class="cb"></span>{{ x }}</li>{% endfor %}</ul>{% endif %}
+
+{% if key and d.model %}<h2 class="pb">예시 글 (선생님용)</h2>
+<div class="model">{% for p in d.model.split("\n\n") %}<p>{{ p }}</p>{% endfor %}</div>
+{% if d.model_ko %}<div class="mko">{{ d.model_ko }}</div>{% endif %}{% endif %}
+</body></html>

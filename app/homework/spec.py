@@ -19,7 +19,7 @@ from ..reports.spec import CIRCLED, parse_key
 from ..variant import spec as vspec
 from ..vocab.spec import QUIZ_MODES
 
-KINDS = {"vocab": "단어 퀴즈", "ox": "OX 퀴즈", "omr": "답 입력", "leveltest": "레벨테스트", "check": "할 일 체크"}
+KINDS = {"vocab": "단어 퀴즈", "ox": "OX 퀴즈", "omr": "답 입력", "leveltest": "레벨테스트", "check": "할 일 체크", "writing": "라이팅"}
 MAX_TASKS = 8
 OX_LEVELS = {"short": "기본만", "deep": "심화만", "all": "기본+심화"}
 _C2N = {c: i + 1 for i, c in enumerate("①②③④⑤")}
@@ -155,6 +155,14 @@ def task_leveltest(t) -> dict:
     return {"kind": "leveltest", "title": f"레벨테스트 · {t.title}", "test_id": t.id, "pass": 0}
 
 
+def task_writing(ws) -> dict:
+    """라이팅 구조를 복사해 둠 (원본을 고치거나 지워도 숙제는 그대로)."""
+    d = ws.data or {}
+    keep = ("level", "topic", "points", "sides", "vocab", "parts", "connectors", "checklist")
+    return {"kind": "writing", "title": f"라이팅 · {d.get('topic', {}).get('q') or ws.title}"[:120], "writing_id": ws.id, "grade": ws.grade,
+            "passage": ws.passage, **{k: d.get(k) for k in keep}, "pass": 0}
+
+
 def task_check(text: str) -> dict:
     t = re.sub(r"\s+", " ", text or "").strip()[:200]
     return {"kind": "check", "title": t or "할 일", "text": t}
@@ -250,6 +258,8 @@ def summary_text(task: dict) -> str:
         return f"{rng}{len(nums)}문항 답 입력" + (f" · {task['pass']}점 이상 통과" if task["pass"] else "")
     if k == "leveltest":
         return "레벨테스트 풀고 제출하기"
+    if k == "writing":
+        return "구조대로 내 생각 쓰기 (타이핑 또는 종이 사진) → 선생님 첨삭"
     return "했으면 체크"
 
 

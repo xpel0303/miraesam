@@ -1,14 +1,21 @@
 {% extends "base.html" %}
-{% block title %}에세이 첨삭 · {{ APP_NAME }}{% endblock %}
+{% block title %}에세이 첨삭 · {{ APP_NAME }}<style>.tabs-line{display:flex;gap:14px;align-items:center;margin:0 0 10px;border-bottom:1px solid var(--line)}.tabs-line a{padding:6px 2px;color:var(--muted)}.tabs-line a.on{color:var(--ink);font-weight:800;border-bottom:2px solid var(--brand)}.badge{background:#E07A1F;color:#fff;border-radius:99px;padding:0 7px;font-size:12px}</style>
+{% endblock %}
 {% block main %}
 <div class="panel-head" style="margin-bottom:4px"><h1>에세이 첨삭</h1><a class="btn" href="/essay/new">새 첨삭</a></div>
 <p class="lead">손글씨 에세이 사진 한 장만 올리면, AI가 한 줄씩 읽고 잘한 점·보완할 점, 질문으로 생각 넓히기, 문장별 첨삭, 루브릭, 2차 수정 체크리스트까지 리포트로 만들어요.</p>
+<div class="tabs-line">
+  <a href="/essay{% if wfilter %}?writing={{ wfilter }}{% endif %}" class="{{ '' if todo else 'on' }}">전체</a>
+  <a href="/essay?todo=1{% if wfilter %}&writing={{ wfilter }}{% endif %}" class="{{ 'on' if todo else '' }}">숙제 · 확인 필요 {% if n_todo %}<b class="badge">{{ n_todo }}</b>{% endif %}</a>
+  {% if wfilter %}<a href="/writing/{{ wfilter }}" class="small">← 라이팅 구조로</a>{% endif %}
+</div>
 {% if rows %}
 <div class="table-wrap"><table class="list">
   <thead><tr><th>제목</th><th>학생</th><th>학년</th><th>만든 사람</th><th>만든 날</th><th></th></tr></thead>
   <tbody>{% for e in rows %}
     <tr><td class="wrap"><a href="/essay/{{ e.id }}"><b>{{ e.title }}</b></a>
-        {% if e.status in ("waiting", "reading", "making") %} <span class="tag">만드는 중</span>{% elif e.status == "failed" %} <span class="tag" style="color:var(--err)">실패</span>{% endif %}</td>
+        {% if e.status in ("waiting", "reading", "making") %} <span class="tag">만드는 중</span>{% elif e.status == "failed" %} <span class="tag" style="color:var(--err)">실패</span>{% endif %}
+        {% if e.homework_id %}{% if need_review(e) %} <span class="tag" style="background:#FFF0DD;color:#C45F0A">확인 필요</span>{% elif e.options.released %} <span class="tag" style="background:#E6F4EA;color:#2E7D3A">보냄</span>{% endif %} <span class="small muted">숙제 · {{ e.options.draft or 1 }}차</span>{% endif %}</td>
       <td>{{ e.student_name }}</td><td class="small">{{ spec.GRADE_NAME.get(e.options.grade, "") }}</td>
       <td>{{ e.teacher.name if e.teacher else "" }}</td><td class="muted small">{{ e.created_at|kst("%Y-%m-%d") }}</td>
       <td class="small">{% if e.file_id %}<a href="/files/{{ e.file_id }}" target="_blank" rel="noopener">PDF</a>{% endif %}</td></tr>
@@ -17,4 +24,5 @@
 {% else %}
 <div class="panel empty"><p>아직 만든 첨삭이 없어요.</p><a class="btn" href="/essay/new">첫 첨삭 만들기</a></div>
 {% endif %}
+<style>.tabs-line{display:flex;gap:14px;align-items:center;margin:0 0 10px;border-bottom:1px solid var(--line)}.tabs-line a{padding:6px 2px;color:var(--muted)}.tabs-line a.on{color:var(--ink);font-weight:800;border-bottom:2px solid var(--brand)}.badge{background:#E07A1F;color:#fff;border-radius:99px;padding:0 7px;font-size:12px}</style>
 {% endblock %}

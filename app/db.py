@@ -45,6 +45,8 @@ def session_scope():
 # 이미 만들어진 표에 나중에 더한 칸 (create_all 은 새 표만 만들고, 있는 표에 칸을 더하지 않음)
 #   (표, 칸, SQL 자료형, 기본값)
 ADDED_COLUMNS = [
+    ("essays", "student_id", "INTEGER", "NULL"),  # 숙제로 낸 라이팅 첨삭
+    ("essays", "homework_id", "INTEGER", "NULL"),
     ("teachers", "perms", "JSON", "NULL"),  # 선생님 권한(기능 목록)
     ("academies", "app_icon", "TEXT", "NULL"),  # 홈 화면 앱 아이콘
     ("class_groups", "care_opts", "JSON", "NULL"),  # 학부모 알림 매일/주 1회 모아서

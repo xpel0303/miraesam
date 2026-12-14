@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}새 라이팅 구조 · {{ APP_NAME }}{% endblock %}
+{% block main %}
+<p class="small"><a href="/writing">라이팅 구조</a></p>
+<h1>새 라이팅 구조</h1>
+<p class="lead">지문을 넣고 학년을 고르면, 학년에 맞게 구조를 잡아 줘요 — 초등: 문장 틀 빈칸 채우기 / 중등: 4문단 틀 + 연결어 / 고등: 5문단 개요 + 반론.</p>
+{% if errors %}<div class="flash error" role="alert">{% for x in errors %}{{ x }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+<form method="post" action="/writing">
+  <section class="panel passage-card">
+    <div class="grid2">
+      <div class="field"><label for="grade">학년</label><select id="grade" name="grade">{% for k, v in spec.GRADES %}<option value="{{ k }}" {% if form.grade == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="title">제목 <span class="hint">선택 · 비우면 쓰기 질문으로</span></label><input type="text" id="title" name="title" value="{{ form.title or '' }}" placeholder="예: 중2 3과 · 학교 정원"></div>
+    </div>
+    <div class="field"><label for="topic">쓰기 주제 <span class="hint">선택 · 비우면 AI가 지문에 맞는 질문을 만들어요</span></label><input type="text" id="topic" name="topic" value="{{ form.topic or '' }}" placeholder="예: Should students have a class garden?"></div>
+    <div class="field"><label for="passage">영어 지문</label><textarea id="passage" name="p_text" rows="10" data-passage>{{ form.passage or '' }}</textarea></div>
+  </section>
+  <button class="btn" type="submit">구조 만들기</button> <span class="small muted">30초~1분쯤 걸려요.</span>
+</form>
+<style>.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px}</style>
+{% endblock %}

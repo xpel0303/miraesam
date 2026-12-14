@@ -46,7 +46,9 @@ def _sources(db: Session, aid: int) -> dict:
     vls = q(WordList, WordList.status == "done")
     for w in vls:
         w.srcs = sources(w.words)
-    return {"vocab": vls, "workbook": wbs, "variant": vss, "grammar": gss, "leveltest": lts}
+    from ..models import WritingSet
+    wrs = q(WritingSet, WritingSet.status == "done")
+    return {"vocab": vls, "workbook": wbs, "variant": vss, "grammar": gss, "leveltest": lts, "writing": wrs}
 
 
 def _set_classes(db: Session, h: Homework, teacher: Teacher, raw: list) -> int:
@@ -121,6 +123,13 @@ def _build_tasks(db: Session, aid: int, f) -> tuple[list[dict], list[str]]:
                 errors.append(f"할 일 {n}: 레벨테스트를 찾을 수 없어요.")
                 continue
             tasks.append(spec.task_leveltest(obj))
+        elif kind == "writing" and ref.isdigit():
+            from ..models import WritingSet
+            obj = db.get(WritingSet, int(ref))
+            if obj is None or obj.academy_id != aid or obj.status != "done":
+                errors.append(f"할 일 {n}: 라이팅 구조를 찾을 수 없어요.")
+                continue
+            tasks.append(spec.task_writing(obj))
         elif kind in ("vocab", "workbook", "variant", "grammar") and ref.isdigit():
             M = {"vocab": WordList, "workbook": Workbook, "variant": VariantSet, "grammar": GrammarSet}[kind]
             obj = db.get(M, int(ref))
@@ -195,7 +204,8 @@ def index(request: Request, teacher: Teacher = Depends(current_teacher), db: Ses
 
 @router.get("/new")
 def new(request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
-    return render(request, "homework/new.html", {"teacher": teacher, "form": {"reveal": True, "show_q": True}, "classes": _classes(db, teacher), "roster": roster(db, teacher.academy_id),
+    pre = str(request.query_params.get("src") or "")
+    return render(request, "homework/new.html", {"teacher": teacher, "form": {"reveal": True, "show_q": True, "pre": pre}, "classes": _classes(db, teacher), "roster": roster(db, teacher.academy_id),
                                                  "src": _sources(db, teacher.academy_id), "modes": QUIZ_MODES, "stage_sets": spec.STAGE_SETS, "ox_levels": spec.OX_LEVELS,
                                                  "max": spec.MAX_TASKS, "active": "care"})
 
@@ -279,10 +289,15 @@ def detail(hid: int, request: Request, class_id: str = "", teacher: Teacher = De
     due = f" (마감 {h.due[5:].replace('-', '/')})" if h.due else ""
     notice = "\n".join([f"[{academy.name}] 숙제 안내", f"■ {h.title}{due}"] + [f" - {t['title']}" for t in h.tasks]
                        + ([h.memo] if h.memo else []) + [f"각자 접속 코드로 들어와서 풀어요: {base}/s"])
+    wess = {}
+    if any(t["kind"] == "writing" for t in h.tasks):
+        from ..models import Essay
+        for e in db.execute(select(Essay).where(Essay.homework_id == h.id).order_by(Essay.id)).scalars():
+            wess[f"{e.student_id}-{(e.options or {}).get('task', 0)}"] = e  # 마지막(최신) 글
     from ..models import PushSub
     alert_on = set(db.execute(select(PushSub.student_id).where(PushSub.student_id.in_([r["s"].id for r in rows] or [0]))).scalars())
     return render(request, "homework/detail.html", {
-        "alert_on": alert_on, "teacher": teacher, "h": h, "rows": rows, "per_task": per_task, "todo_people": todo_people, "notice": notice,
+        "alert_on": alert_on, "wess": wess, "teacher": teacher, "h": h, "rows": rows, "per_task": per_task, "todo_people": todo_people, "notice": notice,
         "kinds": spec.KINDS, "summary": spec.summary_text, "classes": _classes(db, teacher), "assigned": {c.id for c in h.classes}, "roster": roster(db, teacher.academy_id), "picked": (h.options or {}).get("students") or [],
         "class_id": cid, "late": spec.is_late(h.due), "active": "care",
     })

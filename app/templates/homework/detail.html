@@ -25,11 +25,16 @@
     <tbody>{% for row in rows %}
       <tr><td><b>{{ row.s.name }}</b>{% if row.s.id not in alert_on %} <span title="이 학생은 숙제 알림을 아직 안 켰어요" class="small">🔕</span>{% endif %}</td><td class="small muted">{{ row.s.class_group.name if row.s.class_group else "" }}</td>
         {% for st, r in row.cells %}
+          {% set we = wess.get(row.s.id ~ "-" ~ loop.index0) %}{% if h.tasks[loop.index0].kind == "writing" %}
+          <td>{% if we %}<a class="hw-cell {{ 'done' if we.options.released else 'retry' }}" href="/essay/{{ we.id }}" title="글·첨삭 보기">
+              {% if we.status in ("waiting", "reading", "making") %}첨삭 중{% elif we.status == "failed" %}첨삭 실패{% elif we.options.released %}✓ 보냄{% else %}확인 필요{% endif %}{% if (we.options.draft or 1) > 1 %} · {{ we.options.draft }}차{% endif %}</a>
+            {% else %}<span class="hw-cell todo">—</span>{% endif %}</td>
+          {% else %}
           <td><form method="post" action="/homework/{{ h.id }}/check/{{ row.s.id }}/{{ loop.index0 }}" style="display:inline">
             <button class="hw-cell {{ st }}" type="submit" title="눌러서 선생님이 완료/미완료로 바꾸기">
               {% if st == "done" %}✓{% if r.total %} {{ r.best }}{% endif %}{% elif st == "retry" %}{% if r.attempts %}{{ r.best }}점 · 다시{% else %}하는 중{% endif %}{% else %}—{% endif %}{% if r and r.late %}<small> 늦음</small>{% endif %}
             </button></form>{% set tk = h.tasks[loop.index0] %}{% if tk.kind == "vocab" and tk.stages and tk.stages != ["test"] and r and r.stages %}
-            <div class="small muted" title="단계 진행">{% for k in tk.stages if k != "test" %}{% if k == "game" %}{% if r.stages.game %}🎮{{ r.stages.game }}초{% endif %}{% elif r.stages.get(k) %}{{ {"learn": "암기", "recall": "리콜", "spell": "스펠"}[k] }}✓ {% endif %}{% endfor %}</div>{% endif %}{% if r and r.attempts > 1 %}<span class="small muted"> {{ r.attempts }}회</span>{% endif %}</td>
+            <div class="small muted" title="단계 진행">{% for k in tk.stages if k != "test" %}{% if k == "game" %}{% if r.stages.game %}🎮{{ r.stages.game }}초{% endif %}{% elif r.stages.get(k) %}{{ {"learn": "암기", "recall": "리콜", "spell": "스펠"}[k] }}✓ {% endif %}{% endfor %}</div>{% endif %}{% if r and r.attempts > 1 %}<span class="small muted"> {{ r.attempts }}회</span>{% endif %}</td>{% endif %}
         {% endfor %}
         <td>{{ row.done }} / {{ h.tasks|length }}</td></tr>
     {% endfor %}</tbody>

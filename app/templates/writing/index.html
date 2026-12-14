@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}라이팅 구조 · {{ APP_NAME }}{% endblock %}
+{% block main %}
+<div class="panel-head" style="margin-bottom:4px"><h1>라이팅 구조</h1><a class="btn" href="/writing/new">새 라이팅 구조</a></div>
+<p class="lead">영어 지문을 넣으면 그 주제로 '내 생각 쓰기'를 할 수 있게 구조를 잡아 줘요. 종이 워크시트로 뽑거나 숙제로 내면, 학생이 쓴 글은 <a href="/essay">에세이 첨삭</a>으로 이어져요.</p>
+<div class="flow small"><span>① 지문 넣기</span>→<span>② 구조 워크시트 (PDF · 숙제)</span>→<span>③ 학생이 쓰기 (타이핑 · 사진)</span>→<span>④ AI 첨삭</span>→<span>⑤ 선생님 확인 후 보내기</span></div>
+{% if rows %}
+<div class="table-wrap"><table class="list">
+  <thead><tr><th>쓰기 질문 / 제목</th><th>학년</th><th>만든 사람</th><th>만든 날</th><th></th></tr></thead>
+  <tbody>{% for w in rows %}
+    <tr><td class="wrap"><a href="/writing/{{ w.id }}"><b>{{ w.title }}</b></a>
+        {% if w.status == "making" %} <span class="tag">만드는 중</span>{% elif w.status == "failed" %} <span class="tag" style="color:var(--err)">실패</span>{% endif %}</td>
+      <td class="small">{{ spec.GRADE_NAME.get(w.grade, "") }}</td><td>{{ w.teacher.name if w.teacher else "" }}</td><td class="muted small">{{ w.created_at|kst("%Y-%m-%d") }}</td>
+      <td class="small">{% if w.file_id %}<a href="/files/{{ w.file_id }}" target="_blank" rel="noopener">워크시트</a>{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}<div class="panel empty"><p>아직 만든 라이팅 구조가 없어요.</p><a class="btn" href="/writing/new">첫 라이팅 구조 만들기</a></div>{% endif %}
+<style>.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 14px;color:var(--muted)}.flow span{background:var(--fill);border-radius:99px;padding:3px 10px;color:var(--ink)}</style>
+{% endblock %}
