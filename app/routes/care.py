@@ -184,8 +184,22 @@ def parents(request: Request, class_id: str = "", db: Session = Depends(get_db),
         care.ensure_token(db, s)
     subs = _sub_counts(db, [s.id for s in students])
     links = {s.id: _parent_url(request, s.parent_token) for s in students}
+    everyone = students if cls is None else _students(db, aid)
+    fam: dict[str, list[Student]] = {}
+    for x in everyone:
+        if x.family:
+            fam.setdefault(x.family, []).append(x)
+    sibs = {s.id: [x for x in fam.get(s.family, []) if x.id != s.id] for s in students if s.family}
+    digits = lambda v: "".join(ch for ch in (v or "") if ch.isdigit())  # noqa: E731
+    by_phone: dict[str, list[Student]] = {}
+    for x in everyone:
+        if len(digits(x.parent_phone)) >= 8:
+            by_phone.setdefault(digits(x.parent_phone), []).append(x)
+    suggest = {s.id: [x for x in by_phone.get(digits(s.parent_phone), [])
+                      if x.id != s.id and not (s.family and x.family == s.family)] for s in students}
     return render(request, "care/parents.html", {"teacher": teacher, "active": "care", "tab": "parents", "classes": classes, "cls": cls,
-                                                 "students": students, "subs": subs, "links": links,
+                                                 "students": students, "subs": subs, "links": links, "everyone": everyone,
+                                                 "sibs": sibs, "suggest": suggest,
                                                  "on": sum(1 for s in students if subs.get(s.id)), "academy": teacher.academy})
 
 
@@ -198,6 +212,41 @@ def parent_test(sid: int, request: Request, db: Session = Depends(get_db), teach
         push.deliver_later(s.academy_id, [{"student_id": s.id, "title": f"{teacher.academy.name or '미래샘'} 알림 확인",
                                            "body": f"{s.name} 학습관리 알림이 잘 켜져 있어요.", "url": f"/p/{care.ensure_token(db, s)}"}], "test")
         flash(request, f"{s.name} 학부모님 휴대폰으로 시험 알림을 보냈어요. '알림 기록' 탭에서 결과를 볼 수 있어요.")
+    return RedirectResponse(request.headers.get("referer") or "/care/parents", status_code=303)
+
+
+@router.post("/parents/{sid}/family")
+def parent_family(sid: int, request: Request, other_id: int = Form(...), db: Session = Depends(get_db),
+                  teacher: Teacher = Depends(current_teacher)):
+    """형제 묶기: 두 학생(과 이미 묶인 형제들)을 한 가족으로. 학부모 앱 하나로 같이 보고, 알림도 한 번 켜면 모두."""
+    import secrets
+    s = _student(db, sid, teacher.academy_id)
+    o = _student(db, other_id, teacher.academy_id)
+    if s.id == o.id:
+        return RedirectResponse(request.headers.get("referer") or "/care/parents", status_code=303)
+    key = s.family or o.family or secrets.token_urlsafe(9)[:12]
+    for old in {s.family, o.family} - {None, key}:
+        for x in db.execute(select(Student).where(Student.academy_id == s.academy_id, Student.family == old)).scalars():
+            x.family = key
+    s.family = o.family = key
+    db.commit()
+    kids = care.siblings(db, s)
+    care.share_subs(db, kids)
+    flash(request, f"{'·'.join(k.name for k in kids)} 형제로 묶었어요. 학부모님은 링크 하나로 위에서 아이를 바꿔 보시고, 알림도 같이 받으세요.")
+    return RedirectResponse(request.headers.get("referer") or "/care/parents", status_code=303)
+
+
+@router.post("/parents/{sid}/unfamily")
+def parent_unfamily(sid: int, request: Request, db: Session = Depends(get_db), teacher: Teacher = Depends(current_teacher)):
+    s = _student(db, sid, teacher.academy_id)
+    old = s.family
+    s.family = None
+    if old:
+        rest = list(db.execute(select(Student).where(Student.academy_id == s.academy_id, Student.family == old, Student.id != s.id)).scalars())
+        if len(rest) == 1:
+            rest[0].family = None
+    db.commit()
+    flash(request, f"{s.name} 학생을 형제 묶음에서 뺐어요.")
     return RedirectResponse(request.headers.get("referer") or "/care/parents", status_code=303)
 
 

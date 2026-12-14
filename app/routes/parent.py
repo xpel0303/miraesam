@@ -40,7 +40,8 @@ def manifest(token: str, db: Session = Depends(get_db)):
     s = _student(db, token)
     academy = db.get(Academy, s.academy_id)
     from .. import pwa_brand
-    name, short = pwa_brand.names(academy, "parent", s.name)
+    kids = care.siblings(db, s)
+    name, short = pwa_brand.names(academy, "parent", "·".join(k.name for k in kids))
     return JSONResponse({
         "name": name,
         "short_name": short,
@@ -100,10 +101,13 @@ def home(token: str, request: Request, m: str = "", preview: str = "", db: Sessi
         s.parent_seen_at = now()
         db.commit()
 
+    kids = care.siblings(db, s)
+    sib_tabs = [{"name": k.name, "token": care.ensure_token(db, k), "me": k.id == s.id} for k in kids] if len(kids) > 1 else []
+
     prev_m = (month0 - timedelta(days=1)).replace(day=1)
     next_m = (month0 + timedelta(days=32)).replace(day=1)
     return render(request, "parent/home.html", {
-        "student": s, "academy": academy, "token": token, "vapid": push.public_key(),
+        "student": s, "academy": academy, "token": token, "sib_tabs": sib_tabs, "vapid": push.public_key(),
         "recent": recs[:20], "month0": month0, "weeks": _calendar(month0.year, month0.month, attend), "counts": counts,
         "hw_rate": hw_rate, "scores": scores, "notices": notices, "reports": reports, "photos": photos, "extra_photo_days": extra_photo_days,
         "day_label": care.day_label, "is_new": is_new, "teacher_view": teacher_view,
@@ -127,6 +131,7 @@ async def subscribe(token: str, request: Request, db: Session = Depends(get_db))
         db.add(sub)
     sub.p256dh, sub.auth, sub.device, sub.fails = str(keys["p256dh"])[:200], str(keys["auth"])[:100], device, 0
     db.commit()
+    care.share_subs(db, care.siblings(db, s))  # 형제로 묶였으면 알림 한 번에 형제 모두
     return {"ok": True}
 
 

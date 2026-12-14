@@ -294,11 +294,17 @@ def deliver(academy_id: int, messages: list[dict], kind: str) -> None:
     from .models import ParentPushSub, PushLog, now
     db = SessionLocal()
     try:
+        sent: set[tuple] = set()  # 형제가 묶인 휴대폰에 같은 공지가 두 번 가지 않게
         with httpx.Client(timeout=15) as client:
             for m in messages:
                 subs = list(db.execute(select(ParentPushSub).where(ParentPushSub.student_id == m["student_id"])).scalars())
                 ok_n, errors = 0, []
                 for sub in subs:
+                    key = (sub.endpoint, m["title"], m["body"])
+                    if key in sent:
+                        ok_n += 1
+                        continue
+                    sent.add(key)
                     ok, gone, err = send_one(client, sub, {"title": m["title"], "body": m["body"], "url": m.get("url", "/"), "tag": m.get("url", "")})
                     if ok:
                         ok_n += 1

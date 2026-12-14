@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="{{ pwa_brand.icon_url(academy, 180) }}">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="{{ pwa_brand.names(academy, 'parent', student.name)[1] }}">
+<meta name="apple-mobile-web-app-title" content="{{ pwa_brand.names(academy, 'parent', (sib_tabs|map(attribute='name')|join('·')) if sib_tabs else student.name)[1] }}">
 <meta name="theme-color" content="{{ academy.brand_color if academy and academy.brand_color else '#1B2A5C' }}">
 <link rel="stylesheet" href="/static/app.css">
 {% include "parent/_style.html" %}
@@ -21,6 +21,12 @@
     <div style="flex:1;min-width:0"><small>{{ academy.name if academy and academy.logo and academy.name else APP_NAME ~ ' ' ~ APP_SUB }}{% if student.class_group %} · {{ student.class_group.name }}{% endif %}</small><b>{{ student.name }} 학습관리</b></div>
     <img class="ph-logo" src="{{ academy.logo if academy and academy.logo else '/static/logo-word.png' }}" alt="{{ academy.name if academy and academy.logo and academy.name else APP_NAME ~ ' ' ~ APP_SUB }}">
   </header>
+
+  {% if sib_tabs %}
+  <nav class="sib-tabs" aria-label="자녀 고르기">
+    {% for k in sib_tabs %}<a href="/p/{{ k.token }}{{ '?preview=1' if teacher_view else '' }}" {% if k.me %}aria-current="page"{% endif %}>{{ k.name }}</a>{% endfor %}
+  </nav>
+  {% endif %}
 
   {% if teacher_view %}<div class="preview-bar">선생님 미리보기예요. 이 화면을 봐도 학부모님 쪽 '새 기록' 표시는 그대로 남아요.</div>{% endif %}
 

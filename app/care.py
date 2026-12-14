@@ -53,6 +53,32 @@ def ensure_token(db: Session, s: Student) -> str:
     return s.parent_token
 
 
+def siblings(db: Session, s: Student) -> list[Student]:
+    """형제로 묶인 학생들 (자기 포함, 이름순). 안 묶였으면 [s]."""
+    if not s.family:
+        return [s]
+    rows = list(db.execute(select(Student).where(Student.academy_id == s.academy_id, Student.family == s.family,
+                                                 Student.active.is_(True)).order_by(Student.name, Student.id)).scalars())
+    return rows if s in rows else [s, *rows]
+
+
+def share_subs(db: Session, kids: list[Student]) -> None:
+    """형제 중 한 명에 알림을 켠 휴대폰을 나머지 형제에게도 연결."""
+    from .models import ParentPushSub
+    if len(kids) < 2:
+        return
+    ids = [k.id for k in kids]
+    subs = list(db.execute(select(ParentPushSub).where(ParentPushSub.student_id.in_(ids))).scalars())
+    have = {(x.student_id, x.endpoint) for x in subs}
+    for x in subs:
+        for k in kids:
+            if (k.id, x.endpoint) not in have:
+                have.add((k.id, x.endpoint))
+                db.add(ParentPushSub(academy_id=k.academy_id, student_id=k.id, endpoint=x.endpoint, p256dh=x.p256dh,
+                                     auth=x.auth, device=x.device, fails=0))
+    db.commit()
+
+
 def merged(rec: CareRecord, cd: CareClassDay | None) -> dict:
     """학생 기록 + 반 기록 → 학부모에게 보일 하루 내용."""
     total = (cd.test_total if cd and cd.test_total else None) or 100

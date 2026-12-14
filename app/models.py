@@ -113,6 +113,7 @@ class Student(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     parent_token: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)  # 학부모 화면 /p/{parent_token}
     parent_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # 학부모가 마지막으로 본 때 ('새 기록' 표시용)
+    family: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)  # 형제 묶기: 같은 값이면 학부모 앱 하나로 같이 봄
 
     school: Mapped[School | None] = relationship()
     class_group: Mapped[ClassGroup | None] = relationship()

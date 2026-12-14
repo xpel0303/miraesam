@@ -12,6 +12,7 @@
   <ol class="small" style="margin:0;padding-left:20px;line-height:1.8">
     <li>학생마다 <b>학부모 링크</b>가 하나씩 있어요. 아래 <b>안내 문구 복사</b>를 눌러 카톡이나 문자로 <b>한 번만</b> 보내세요. 상담 때는 <b>QR</b>을 보여 드려도 돼요.</li>
     <li>학부모님이 링크를 열고 <b>홈 화면에 추가 → 알림 켜기</b>를 하면 '🔔 알림 켬'으로 바뀌어요.</li>
+    <li><b>형제</b>는 '형제 묶기'를 하면 링크 하나로 두 아이를 같이 보고(위에서 아이 이름을 눌러 바꿈), 알림도 한 번만 켜면 돼요. 학부모 번호가 같으면 '형제인가요?'가 떠요.</li>
     <li>그다음부터는 <b>매일 기록</b>에서 '저장하고 학부모 알림 보내기'만 누르면 돼요. 카톡을 따로 보낼 필요가 없어요.</li>
   </ol>
   <p class="small muted" style="margin:8px 0 0">아이폰은 iOS 16.4 이상, 사파리로 열어 홈 화면에 추가해야 알림이 와요. 카톡 안에서 바로 열면 알림을 켤 수 없어서, 화면에 '다른 브라우저로 열기' 안내가 나와요.</p>
@@ -21,11 +22,29 @@
 
 {% if students %}
 <div class="table-wrap"><table class="list">
-  <thead><tr><th>학생</th><th>반</th><th>학부모 번호</th><th>앱 알림</th><th>마지막으로 본 때</th><th>링크</th><th></th></tr></thead>
+  <thead><tr><th>학생</th><th>형제</th><th>반</th><th>학부모 번호</th><th>앱 알림</th><th>마지막으로 본 때</th><th>링크</th><th></th></tr></thead>
   <tbody>
   {% for s in students %}
-    <tr data-off="{{ '' if subs.get(s.id) else '1' }}" data-name="{{ s.name }}" data-link="{{ links[s.id] }}">
+    {% set sb = sibs.get(s.id, []) %}
+    <tr data-off="{{ '' if subs.get(s.id) else '1' }}" data-name="{{ ([s] + sb)|map(attribute='name')|join('·') }}" data-family="{{ s.family or '' }}" data-link="{{ links[s.id] }}">
       <td><b>{{ s.name }}</b></td>
+      <td class="small">
+        {% if sb %}👨‍👩‍👧 {{ sb|map(attribute='name')|join(', ') }}
+          <form method="post" action="/care/parents/{{ s.id }}/unfamily" style="display:inline" onsubmit="return confirm('{{ s.name }} 학생을 형제 묶음에서 뺄까요?')"><button class="linklike small" type="submit">풀기</button></form>
+        {% endif %}
+        {% for x in suggest.get(s.id, []) %}
+          <form method="post" action="/care/parents/{{ s.id }}/family" style="margin:2px 0"><input type="hidden" name="other_id" value="{{ x.id }}">
+            <button class="btn small" type="submit">{{ x.name }}와 형제인가요? 묶기</button></form>
+        {% endfor %}
+        <details class="edit"><summary>형제 묶기</summary>
+          <form method="post" action="/care/parents/{{ s.id }}/family" style="margin-top:6px">
+            <select name="other_id" required><option value="">형제 고르기</option>
+              {% for x in everyone if x.id != s.id and not (s.family and x.family == s.family) %}<option value="{{ x.id }}">{{ x.name }}{% if x.class_group %} ({{ x.class_group.name }}){% endif %}</option>{% endfor %}
+            </select>
+            <button class="btn small" type="submit">묶기</button>
+          </form>
+        </details>
+      </td>
       <td class="small">{{ s.class_group.name if s.class_group else '' }}</td>
       <td class="small">{{ s.parent_phone or '' }}</td>
       <td>{% if subs.get(s.id) %}🔔 켬 <span class="small muted">({{ subs[s.id] }}대)</span>{% else %}<span class="muted">🔕 안 켬</span>{% endif %}</td>
@@ -78,7 +97,9 @@ ${link}
   document.querySelectorAll("[data-copy-link]").forEach((b) => b.addEventListener("click", () => copy(b.closest("tr").dataset.link, b)));
   const off = document.getElementById("copy-off");
   if (off) off.addEventListener("click", () => {
-    const rows = [...document.querySelectorAll("tr[data-off='1']")];
+    const seen = new Set();
+    const rows = [...document.querySelectorAll("tr[data-off='1']")].filter((tr) => {
+      const f = tr.dataset.family; if (!f) return true; if (seen.has(f)) return false; seen.add(f); return true; });
     copy(rows.map((tr) => `■ ${tr.dataset.name}\n${msg(tr.dataset.name, tr.dataset.link)}`).join("\n\n"), off);
   });
   const dlg = document.getElementById("qr-dlg");
