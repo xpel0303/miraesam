@@ -19,6 +19,8 @@ async def lifespan(app: FastAPI):
     init_db()
     from .leveltest.pack import seed_builtin_background
     seed_builtin_background()  # 사이트에 들어 있는 레벨테스트 시험지를 학원마다 넣기
+    from .vocab.builtin import seed_background as seed_vocab
+    seed_vocab()  # 사이트에 들어 있는 기본 단어장(수능 1200)을 학원마다 넣기
     start_workers()
     from . import push
     push.start()  # 마감 전날 숙제 알림
