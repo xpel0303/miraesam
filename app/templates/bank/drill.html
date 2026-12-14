@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}문법 드릴지 · {{ APP_NAME }}{% endblock %}
+{% block main %}
+<style>
+  .dr { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+  @media (max-width: 960px) { .dr { grid-template-columns: 1fr; } }
+  .dr .box { border: 1px solid var(--line); border-radius: 12px; background: var(--surface, #fff); padding: 12px; }
+  .dr .tiers { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .dr .tiers button { border: 1px solid #ddd; background: #fff; border-radius: 999px; padding: 8px 14px; font-weight: 800; cursor: pointer; }
+  .dr .tiers button.on { background: #e8f5f1; border-color: #3a9a89; color: #3a9a89; }
+  .dr .tree { max-height: 560px; overflow: auto; }
+  .dr .cat > .nm { font-weight: 800; padding: 10px 4px 4px; }
+  .dr .sub { display: flex; align-items: center; gap: 10px; padding: 6px 4px 6px 16px; border-radius: 8px; }
+  .dr .sub:hover { background: #f7f8f8; }
+  .dr .sub .t { flex: 1; }
+  .dr .sub .n { font-size: .8rem; color: #aaa; }
+  .dr .sub label { margin: 0; display: flex; align-items: center; gap: 4px; font-size: .82rem; font-weight: 800; cursor: pointer; }
+  .dr .sub label.r { color: #c4622d; }
+  .dr .sub label.c { color: #3a9a89; }
+  .dr .sub.zero { opacity: .4; }
+  .dr h3 { margin: 14px 0 6px; font-size: .95rem; }
+  .dr .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .dr .row label { margin: 0; display: flex; align-items: center; gap: 5px; font-weight: 700; }
+  .dr .sum { font-size: .88rem; color: #666; margin-top: 8px; line-height: 1.6; }
+  .dr .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #e8f5f1; color: #2b7a6b; font-weight: 800; margin: 1px 2px; font-size: .8rem; }
+  .dr .pill.r { background: #fdeee6; color: #c4622d; }
+</style>
+<div class="panel-head" style="margin-bottom:4px">
+  <h1>📝 문법 드릴지</h1>
+  <div><a class="btn ghost" href="/bank">← 문법뱅크</a></div>
+</div>
+<p class="muted" style="margin:0 0 12px">단어 시험 끝나고 남는 시간에 종이로 푸는 한 장짜리 드릴이에요. 짧은 문장만 뽑아서 같은 유형을 반복하고, 정답은 맨 아래 접는 칸에 있어요.
+문법마다 <b style="color:#3a9a89">이번</b>(지금 배우는 것)과 <b style="color:#c4622d">복습</b>(잊어버리기 쉬운 지난 것)을 체크하면 섞어서 내줘요.</p>
+<form id="f" class="dr" method="get" action="/bank/drill.pdf" target="_blank">
+  <div class="box">
+    <div class="tiers" id="tiers"></div>
+    <div class="tree" id="tree"></div>
+  </div>
+  <div>
+    <div class="box">
+      <h3 style="margin-top:0">제목</h3>
+      <input type="text" name="title" value="문법 드릴" maxlength="60" style="width:100%">
+      <h3>드릴 모양 (여러 개 가능)</h3>
+      <div class="row">{% for k, v in forms.items() %}<label><input type="checkbox" name="form" value="{{ k }}" checked> {{ v }}</label>{% endfor %}</div>
+      <h3>문항 수</h3>
+      <div class="row"><input type="number" name="total" value="24" min="6" max="36" style="width:90px"> 개 <span class="muted" style="font-size:.82rem">(24개면 A4 한 장)</span></div>
+      <h3>복습 비율</h3>
+      <div class="row"><input type="range" name="rev_pct" value="40" min="0" max="80" step="10" id="pct"> <b id="pctv">40%</b></div>
+      <h3>난이도</h3>
+      <div class="row"><label><input type="checkbox" name="level" value="하" checked> 하</label><label><input type="checkbox" name="level" value="중" checked> 중</label><label><input type="checkbox" name="level" value="상"> 상</label></div>
+      <div class="sum" id="sum">문법을 골라 주세요.</div>
+      <button class="btn" type="submit" style="width:100%;margin-top:10px">드릴지 PDF 만들기</button>
+      <p class="muted" style="font-size:.8rem;margin:8px 0 0">누를 때마다 다른 문장이 뽑혀요.</p>
+    </div>
+  </div>
+</form>
+<script>
+(function () {
+  var TREE = {{ tree_json|safe }};
+  var tier = (TREE.filter(function (t) { return t.cats.some(function (c) { return c.subs.some(function (s) { return s[2] > 0; }); }); })[0] || TREE[0]).id;
+  var cur = new Set(), rev = new Set(), names = {};
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(x) { return String(x).replace(/[&<>"]/g, function (m) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[m]; }); }
+  TREE.forEach(function (t) { t.cats.forEach(function (c) { c.subs.forEach(function (s) { names[s[0]] = s[1]; }); }); });
+  function draw() {
+    $("tiers").innerHTML = TREE.map(function (t) { return '<button type="button" data-t="' + t.id + '" class="' + (t.id === tier ? "on" : "") + '">' + esc(t.label) + '</button>'; }).join("");
+    var t = TREE.filter(function (x) { return x.id === tier; })[0];
+    $("tree").innerHTML = t.cats.map(function (c) {
+      return '<div class="cat"><div class="nm">' + esc(c.label) + '</div>' + c.subs.map(function (s) {
+        var z = s[2] === 0;
+        return '<div class="sub' + (z ? " zero" : "") + '"><span class="t">' + esc(s[1]) + ' <span class="n">' + s[2] + '</span></span>' +
+          '<label class="c"><input type="checkbox" data-k="c" value="' + s[0] + '"' + (cur.has(s[0]) ? " checked" : "") + (z ? " disabled" : "") + '> 이번</label>' +
+          '<label class="r"><input type="checkbox" data-k="r" value="' + s[0] + '"' + (rev.has(s[0]) ? " checked" : "") + (z ? " disabled" : "") + '> 복습</label></div>';
+      }).join("") + '</div>';
+    }).join("");
+    hidden();
+  }
+  function hidden() {
+    document.querySelectorAll("#f input.h").forEach(function (e) { e.remove(); });
+    function add(n, v) { var i = document.createElement("input"); i.type = "hidden"; i.className = "h"; i.name = n; i.value = v; $("f").appendChild(i); }
+    cur.forEach(function (v) { add("sub", v); });
+    rev.forEach(function (v) { add("rev", v); });
+    var pill = function (set, cls) { return Array.from(set).slice(0, 8).map(function (v) { return '<span class="pill ' + cls + '">' + esc(names[v]) + '</span>'; }).join("") + (set.size > 8 ? " 외 " + (set.size - 8) : ""); };
+    $("sum").innerHTML = cur.size ? '이번 ' + cur.size + '개 ' + pill(cur, "") + (rev.size ? '<br>복습 ' + rev.size + '개 ' + pill(rev, "r") : "") : "문법을 골라 주세요.";
+  }
+  $("tiers").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { tier = b.dataset.t; draw(); } });
+  $("tree").addEventListener("change", function (e) {
+    var k = e.target.dataset.k; if (!k) return;
+    var a = k === "c" ? cur : rev, b = k === "c" ? rev : cur;
+    if (e.target.checked) { a.add(e.target.value); b.delete(e.target.value); } else a.delete(e.target.value);
+    draw();
+  });
+  $("pct").addEventListener("input", function () { $("pctv").textContent = this.value + "%"; });
+  $("f").addEventListener("submit", function (e) { if (!cur.size) { e.preventDefault(); alert("'이번'에 문법을 하나 이상 체크해 주세요."); } });
+  draw();
+})();
+</script>
+{% endblock %}
