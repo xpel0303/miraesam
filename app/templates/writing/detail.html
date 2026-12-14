@@ -13,7 +13,7 @@
     {% if w.file_id %}<a class="btn" href="/files/{{ w.file_id }}" target="_blank" rel="noopener">학생 워크시트 PDF</a>{% endif %}
     {% if w.options.key_file_id %}<a class="btn ghost" href="/files/{{ w.options.key_file_id }}" target="_blank" rel="noopener">선생님용 (예시 글)</a>{% endif %}
     <a class="btn" href="/homework/new?src=writing:{{ w.id }}">숙제로 내기</a>
-    <a class="btn ghost" href="/essay/new?writing={{ w.id }}">종이로 쓴 글 사진 올려 첨삭</a>
+    <a class="btn ghost" href="/essay/batch?writing={{ w.id }}">종이로 쓴 글 사진 올려 첨삭 (반 전체 한꺼번에)</a>
   </div>
   {% if n_essays %}<p class="small" style="margin:8px 0 0">이 구조로 쓴 글 {{ n_essays }}편 · <a href="/essay?writing={{ w.id }}">첨삭 모아 보기</a></p>{% endif %}
 </section>

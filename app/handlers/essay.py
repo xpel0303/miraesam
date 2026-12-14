@@ -64,6 +64,13 @@ def build(ctx: JobContext) -> dict:
             text = spec.clean_text(raw.get("text") or "")
             if len(text.split()) < 10:
                 raise llm.LLMError("사진에서 영어 글을 거의 읽지 못했어요. 더 밝고 반듯하게 찍은 사진으로 다시 해 주세요.")
+            got_name = " ".join(str(raw.get("name") or "").split())[:30]
+            with session_scope() as db:
+                row = db.get(Essay, eid)
+                if got_name and not row.student_name:
+                    row.student_name = got_name
+                    if (row.options or {}).get("batch"):
+                        title = f"{got_name} · {(row.options or {}).get('batch_title') or '에세이'}"[:120]
             got_title = " ".join(str(raw.get("title") or "").split())[:120]
             if got_title and title == "에세이 첨삭":
                 title = got_title
@@ -92,3 +99,29 @@ def build(ctx: JobContext) -> dict:
 @job_handler("essay_render")
 def rerender(ctx: JobContext) -> dict:
     return render_essay_pdf(ctx, ctx.payload["essay_id"])
+
+
+@job_handler("essay_batch_pdf")
+def batch_pdf(ctx: JobContext) -> dict:
+    """한꺼번에 올린 첨삭을 PDF 하나로 (학생 순서대로)."""
+    from sqlalchemy import select
+
+    from ..pdf import _merge
+    token = ctx.payload["batch"]
+    with session_scope() as db:
+        rows = [e for e in db.execute(select(Essay).where(Essay.academy_id == ctx.academy_id).order_by(Essay.id)).scalars()
+                if (e.options or {}).get("batch") == token]
+        parts = [sf.data for e in rows if e.file_id and (sf := db.get(StoredFile, e.file_id)) is not None]
+        title = (rows[0].options or {}).get("batch_title") if rows else "에세이"
+    if not parts:
+        raise llm.LLMError("아직 다 만든 첨삭이 없어요.")
+    ctx.step(f"첨삭 {len(parts)}편을 PDF 하나로 묶는 중", 60)
+    name = f"{title}_첨삭_{len(parts)}명.pdf"
+    fid = ctx.save_file(name, "application/pdf", _merge(parts))
+    with session_scope() as db:
+        first = db.get(Essay, rows[0].id)
+        old = (first.options or {}).get("batch_file_id")
+        first.options = {**(first.options or {}), "batch_file_id": fid}
+        if old and (f := db.get(StoredFile, old)) is not None:
+            db.delete(f)
+    return {"file_id": fid, "filename": name}

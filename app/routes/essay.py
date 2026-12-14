@@ -140,6 +140,122 @@ async def create(request: Request, teacher: Teacher = Depends(current_teacher), 
     return _go(f"/essay/{e.id}")
 
 
+# ---------- 여러 명 한꺼번에 (원장님 12/14 '한 명씩은 너무 빡세다') ----------
+MAX_BATCH = 60
+
+
+def _batch_rows(db, teacher, token) -> list[Essay]:
+    rows = [e for e in db.execute(select(Essay).options(selectinload(Essay.teacher)).where(Essay.academy_id == teacher.academy_id)
+                                  .order_by(Essay.id)).scalars() if (e.options or {}).get("batch") == token]
+    if not rows:
+        raise HTTPException(404, "한꺼번에 올린 첨삭을 찾을 수 없어요.")
+    return rows
+
+
+@router.get("/batch")
+def batch_new(request: Request, writing: str = "", teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
+    from .homework import _classes, roster
+    w = _writing(db, teacher, int(writing)) if writing.isdigit() else None
+    form = {"grade": w.grade if w else "m2", "lang": "ko", "sections": spec.SECTION_KEYS,
+            "topic": (w.data or {}).get("topic", {}).get("q", "") if w else "", "writing_id": w.id if w else ""}
+    from ..models import WritingSet
+    wsets = list(db.execute(select(WritingSet).where(WritingSet.academy_id == teacher.academy_id, WritingSet.status == "done")
+                            .order_by(WritingSet.id.desc()).limit(40)).scalars())
+    return render(request, "essay/batch_new.html", _ctx(teacher, form=form, w=w, wsets=wsets, classes=_classes(db, teacher),
+                                                        roster=roster(db, teacher.academy_id), max_batch=MAX_BATCH))
+
+
+@router.post("/batch")
+async def batch_create(request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
+    import secrets
+
+    from fastapi.responses import JSONResponse
+    from ..models import Student
+    f = await request.form()
+    if not teacher.gemini_key_enc:
+        return JSONResponse({"error": "Gemini API 키가 없습니다. 설정에서 키를 먼저 넣어 주세요."}, 400)
+    grade = str(f.get("grade") or "m2")
+    grade = grade if grade in spec.GRADE_NAME else "m2"
+    lang = str(f.get("lang") or "ko")
+    lang = lang if lang in spec.LANGS else "ko"
+    sections = [k for k in f.getlist("sections") if k in spec.SECTION_KEYS] or spec.SECTION_KEYS
+    topic = str(f.get("topic") or "").strip()[:300]
+    w = _writing(db, teacher, int(f.get("writing_id"))) if str(f.get("writing_id") or "").isdigit() else None
+    if w and not topic:
+        topic = (w.data or {}).get("topic", {}).get("q", "")
+    btitle = str(f.get("title") or "").strip()[:60] or (w.title[:60] if w else "에세이")
+    photos, grps, sids = f.getlist("photos"), f.getlist("grp"), f.getlist("sid")
+    groups: dict[int, dict] = {}
+    for k, up in enumerate(photos):
+        if not hasattr(up, "read"):
+            continue
+        data = await up.read()
+        if not data:
+            continue
+        g = int(grps[k]) if k < len(grps) and str(grps[k]).isdigit() else k
+        sid = int(sids[k]) if k < len(sids) and str(sids[k]).isdigit() else None
+        grp = groups.setdefault(g, {"files": [], "sid": None})
+        grp["files"].append((up.filename or "photo.jpg", data))
+        grp["sid"] = grp["sid"] or sid
+    if not groups:
+        return JSONResponse({"error": "사진을 골라 주세요."}, 400)
+    if len(groups) > MAX_BATCH:
+        return JSONResponse({"error": f"한 번에 {MAX_BATCH}명까지예요."}, 400)
+    token = secrets.token_hex(6)
+    extra = {"writing_id": w.id, "guide": wspec.guide_text(w.data)} if w else {}
+    made = []
+    for n, g in enumerate(sorted(groups), 1):
+        grp = groups[g]
+        try:
+            imgs = await asyncio.to_thread(_photos, grp["files"])
+        except Exception as e:  # noqa: BLE001
+            return JSONResponse({"error": f"{n}번째 학생 사진을 읽지 못했어요: {e}"}, 400)
+        ids = []
+        for k, data in enumerate(imgs, 1):
+            sf = StoredFile(academy_id=teacher.academy_id, filename=f"essay_{token}_{n}_{k}.jpg", mime="image/jpeg", data=data)
+            db.add(sf)
+            db.flush()
+            ids.append(sf.id)
+        st = db.get(Student, grp["sid"]) if grp["sid"] else None
+        st = st if (st and st.academy_id == teacher.academy_id) else None
+        name = st.name if st else ""
+        e = Essay(academy_id=teacher.academy_id, teacher_id=teacher.id, title=f"{name or f'학생 {n}'} · {btitle}"[:120], student_name=name,
+                  student_id=st.id if st else None, text="", status="reading",
+                  options={"grade": grade, "lang": lang, "topic": topic, "sections": sections, "photos": ids, "batch": token,
+                           "batch_title": btitle, "batch_no": n, **extra})
+        db.add(e)
+        db.flush()
+        made.append(e)
+    db.commit()
+    for e in made:
+        _start(db, e, teacher, "essay_build", f"한꺼번에 첨삭 · {e.title}")
+    return JSONResponse({"url": f"/essay/batch/{token}"})
+
+
+@router.get("/batch/{token}")
+def batch_view(token: str, request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
+    rows = _batch_rows(db, teacher, token)
+    first = rows[0]
+    fid = (first.options or {}).get("batch_file_id")
+    pdf_job = db.get(Job, (first.options or {}).get("batch_job")) if (first.options or {}).get("batch_job") else None
+    n_done = sum(1 for e in rows if e.status == "done")
+    busy = sum(1 for e in rows if e.status in ("waiting", "reading", "making"))
+    return render(request, "essay/batch_view.html", _ctx(teacher, rows=rows, token=token, title=(first.options or {}).get("batch_title"),
+                                                         n_done=n_done, busy=busy, fid=fid, pdf_job=pdf_job,
+                                                         pdf_busy=bool(pdf_job and pdf_job.status in ("queued", "running"))))
+
+
+@router.post("/batch/{token}/pdf")
+def batch_pdf(token: str, request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
+    rows = _batch_rows(db, teacher, token)
+    first = rows[0]
+    job = enqueue(db, academy_id=teacher.academy_id, teacher_id=teacher.id, kind="essay_batch_pdf",
+                  title=f"첨삭 모아 PDF · {(first.options or {}).get('batch_title')}", payload={"batch": token})
+    first.options = {**(first.options or {}), "batch_job": job.id}
+    db.commit()
+    return _go(f"/essay/batch/{token}")
+
+
 @router.get("/{eid}")
 def detail(eid: int, request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
     e = _own(db, eid, teacher)
@@ -147,13 +263,19 @@ def detail(eid: int, request: Request, teacher: Teacher = Depends(current_teache
     d = e.data or {}
     segs = spec.segments(e.text, d.get("markup") or []) if d else []
     hw, nxt = None, None
+    bnext = bprev = None
+    if (e.options or {}).get("batch"):
+        ids = [x.id for x in _batch_rows(db, teacher, e.options["batch"])]
+        k = ids.index(e.id)
+        bnext = ids[k + 1] if k + 1 < len(ids) else None
+        bprev = ids[k - 1] if k > 0 else None
     if e.homework_id:
         from ..models import Homework
         hw = db.get(Homework, e.homework_id)
         others = [x for x in db.execute(select(Essay).where(Essay.academy_id == e.academy_id, Essay.homework_id.isnot(None))
                                          .order_by(Essay.id)).scalars() if need_review(x) and x.id != e.id]
         nxt = others[0].id if others else None
-    return render(request, "essay/detail.html", _ctx(teacher, e=e, job=job, busy=_busy(db, e), d=d, segs=segs, hw=hw, next_id=nxt,
+    return render(request, "essay/detail.html", _ctx(teacher, e=e, job=job, busy=_busy(db, e), d=d, segs=segs, hw=hw, next_id=nxt, bnext=bnext, bprev=bprev,
                                                     sections=(e.options or {}).get("sections") or spec.SECTION_KEYS))
 
 

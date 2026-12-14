@@ -113,7 +113,7 @@ def fake_generate(prompt: str, *, system: str | None = None, json_mode: bool = F
         return json.dumps({"topic": "가짜 주제", "links": [{"id": i, "fit": "높음" if k == 0 else "보통", "reason": "지문의 내용이 이 단원 개념과 이어져요 (가짜 답).",
                                                          "terms": ["지속가능성"]} for k, i in enumerate(ids)]}, ensure_ascii=False)
     if system and "영어 에세이를 한 줄씩 받아쓰는" in system:
-        return {"title": "Skiing in Dubai", "text": "I imagine skiing in a desert where it has located inside shopping mall. In skiing in the shoppingmall is a smart. Because in Dubai we can't kind snow in Dubai easily.\n\nPeople are almost reach so when they want to go skiing. Then they just buy the flight tickets to Alaska. I still beleive that the dubai people is smart."}
+        return {"name": "박지민", "title": "Skiing in Dubai", "text": "I imagine skiing in a desert where it has located inside shopping mall. In skiing in the shoppingmall is a smart. Because in Dubai we can't kind snow in Dubai easily.\n\nPeople are almost reach so when they want to go skiing. Then they just buy the flight tickets to Alaska. I still beleive that the dubai people is smart."}
     if system and "라이팅 구조 설계 선생님" in system:
         return _writing(prompt)
     if system and "에세이 첨삭 선생님" in system:

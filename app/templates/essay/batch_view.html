@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · {{ APP_NAME }}{% endblock %}
+{% block main %}
+<p class="small"><a href="/essay">에세이 첨삭</a></p>
+<h1>{{ title }} <span class="muted small">한꺼번에 첨삭 · {{ rows|length }}명</span></h1>
+<section class="panel">
+  <div class="panel-head"><h2>{{ n_done }} / {{ rows|length }}명 완료</h2>
+    <div class="actions">
+      {% if rows %}<a class="btn ghost" href="/essay/{{ rows[0].id }}">1번 학생부터 확인하기</a>{% endif %}
+      {% if pdf_busy %}<span class="small muted">PDF 묶는 중…</span>
+      {% elif n_done %}<form method="post" action="/essay/batch/{{ token }}/pdf"><button class="btn" type="submit">{{ "다시 " if fid else "" }}전체 PDF 하나로 만들기</button></form>{% endif %}
+      {% if fid and not pdf_busy %}<a class="btn" href="/files/{{ fid }}" target="_blank" rel="noopener">전체 PDF 받기</a>{% endif %}
+    </div></div>
+  {% if busy %}<p class="small muted" style="margin:0">아직 {{ busy }}명 만드는 중이에요. 차례로 만들어지니 잠시 뒤 새로고침해 주세요. (한 명에 1~2분)</p>{% endif %}
+  {% if pdf_busy %}<div class="job" data-job-id="{{ pdf_job.id }}" data-reload></div>{% endif %}
+</section>
+<div class="table-wrap"><table class="list">
+  <thead><tr><th>#</th><th>학생</th><th>상태</th><th>첨삭</th><th></th></tr></thead>
+  <tbody>{% for e in rows %}<tr>
+    <td>{{ e.options.batch_no or loop.index }}</td>
+    <td><a href="/essay/{{ e.id }}"><b>{{ e.student_name or "(이름 못 읽음)" }}</b></a></td>
+    <td>{% if e.status == "done" %}<span class="tag" style="background:#E6F4EA;color:#2E7D3A">완료</span>{% elif e.status == "failed" %}<span class="tag" style="color:var(--err)">실패</span>{% elif e.status == "reading" %}<span class="tag">글씨 읽는 중</span>{% else %}<span class="tag">첨삭 중</span>{% endif %}</td>
+    <td class="small muted wrap">{% if e.data and e.data.summary %}{{ e.data.summary }}{% elif e.error %}{{ e.error }}{% endif %}</td>
+    <td class="small">{% if e.file_id %}<a href="/files/{{ e.file_id }}" target="_blank" rel="noopener">PDF</a>{% endif %}</td>
+  </tr>{% endfor %}</tbody></table></div>
+{% if busy %}<script>setTimeout(() => location.reload(), 20000);</script>{% endif %}
+<script>document.addEventListener("job:done", (ev) => { if (ev.target.matches("[data-reload]")) setTimeout(() => location.reload(), 600); });</script>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}여러 명 한꺼번에 첨삭 · {{ APP_NAME }}{% endblock %}
+{% block main %}
+<p class="small"><a href="/essay">에세이 첨삭</a></p>
+<h1>여러 명 한꺼번에 첨삭</h1>
+<p class="lead">반 학생들 글 사진을 한 번에 골라 올리세요. 사진마다 학생을 고르면 되고, 안 고르면 AI가 종이의 이름 칸을 읽어요. 2쪽짜리 글은 '앞 장과 같은 학생'에 체크하세요.</p>
+<div id="err" class="flash error" role="alert" hidden></div>
+<form id="bf">
+  <section class="panel">
+    <div class="grid2">
+      <div class="field"><label for="title">묶음 이름</label><input type="text" id="title" name="title" placeholder="예: 12/14 중등반 라이팅" value="{{ w.title if w else '' }}"></div>
+      <div class="field"><label for="writing_id">라이팅 구조 연결 <span class="hint">선택 · 그 구조대로 썼는지도 봐요</span></label>
+        <select id="writing_id" name="writing_id"><option value="">— 없음 —</option>{% for x in wsets %}<option value="{{ x.id }}" {% if w and w.id == x.id %}selected{% endif %}>{{ x.title }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="grade">학년 (첨삭 기준)</label><select id="grade" name="grade">{% for k, v in spec.GRADES %}<option value="{{ k }}" {% if form.grade == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="lang">설명 언어</label><select id="lang" name="lang">{% for k, v in spec.LANGS.items() %}<option value="{{ k }}" {% if form.lang == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="field"><label for="topic">글 주제 <span class="hint">선택</span></label><input type="text" id="topic" name="topic" value="{{ form.topic or '' }}"></div>
+    <div class="secs">{% for k, v in spec.SECTIONS %}<label><input type="checkbox" name="sections" value="{{ k }}" checked> {{ v }}</label>{% endfor %}</div>
+  </section>
+  <section class="panel">
+    <div class="grid2">
+      <div class="field"><label for="cls">반 <span class="hint">고르면 사진마다 학생 이름을 고를 수 있어요</span></label>
+        <select id="cls"><option value="">— 반 고르기 (선택) —</option>{% for c in classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="photos">사진 <span class="hint">한 번에 {{ max_batch }}명까지 · 여러 장 골라도 돼요</span></label>
+        <input type="file" id="photos" accept="image/*" multiple></div>
+    </div>
+    <div id="cards" class="cards"></div>
+    <p class="small muted" id="cnt"></p>
+  </section>
+  <button class="btn" type="submit" id="go">한꺼번에 첨삭 만들기</button> <span class="small muted">사진을 줄여서 올려요. 한 명에 1~2분씩, 차례로 만들어져요.</span>
+</form>
+<style>
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px}
+.secs{display:flex;flex-wrap:wrap;gap:6px 14px}.secs label{font-weight:400;display:flex;gap:5px;align-items:center}.secs input{width:auto;margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-top:8px}
+.card{border:1.5px solid var(--line);border-radius:12px;padding:8px;background:var(--surface)}.card.cont{border-style:dashed;border-color:#E07A1F}
+.card img{width:100%;height:150px;object-fit:cover;border-radius:8px}.card .n{font-weight:800;font-size:13px;margin:4px 0}
+.card select{width:100%;font-size:13px;margin-top:4px}.card label{font-weight:400;font-size:12px;display:flex;gap:5px;align-items:center;margin-top:4px}.card label input{width:auto;margin:0}
+.card .x{float:right;border:0;background:none;color:var(--muted);cursor:pointer}
+</style>
+<script>
+  const ROSTER = {{ roster|tojson }}, MAX = {{ max_batch }};
+  const inp = document.getElementById("photos"), cards = document.getElementById("cards"), cls = document.getElementById("cls");
+  let items = [];  // {blob, url, sid, cont}
+  function shrink(file) { return new Promise((ok, no) => { const im = new Image(); im.onload = () => {
+      const s = Math.min(1, 1800 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      c.toBlob(b => b ? ok(b) : no(new Error("사진을 줄이지 못했어요")), "image/jpeg", 0.82); };
+    im.onerror = () => no(new Error(file.name + " 을(를) 열 수 없어요")); im.src = URL.createObjectURL(file); }); }
+  function opts() { const list = ROSTER[cls.value] || []; return '<option value="">이름: AI가 읽기</option>' + list.map(s => `<option value="${s.id}">${s.name}</option>`).join(""); }
+  function draw() {
+    let n = 0;
+    cards.innerHTML = items.map((it, i) => { if (!it.cont || i === 0) n++; return `<div class="card ${it.cont && i ? "cont" : ""}" data-i="${i}">
+      <button type="button" class="x" data-del title="빼기">✕</button><div class="n">${it.cont && i ? "↳ " + n + "번 학생 (이어짐)" : n + "번 학생"}</div>
+      <img src="${it.url}" alt="">
+      ${it.cont && i ? "" : `<select data-sid>${opts()}</select>`}
+      ${i ? `<label><input type="checkbox" data-cont ${it.cont ? "checked" : ""}> 앞 장과 같은 학생</label>` : ""}</div>`; }).join("");
+    cards.querySelectorAll("[data-sid]").forEach(sel => { const it = items[+sel.closest(".card").dataset.i]; sel.value = it.sid || ""; });
+    const people = items.filter((it, i) => !it.cont || i === 0).length;
+    document.getElementById("cnt").textContent = items.length ? `사진 ${items.length}장 · 학생 ${people}명` : "";
+  }
+  inp.addEventListener("change", async () => {
+    for (const f of inp.files) { try { const b = await shrink(f); items.push({ blob: b, url: URL.createObjectURL(b), sid: "", cont: false }); } catch (e) { alert(e.message); } }
+    inp.value = ""; draw(); });
+  cls.addEventListener("change", draw);
+  cards.addEventListener("change", (e) => { const i = +e.target.closest(".card").dataset.i;
+    if (e.target.matches("[data-sid]")) items[i].sid = e.target.value;
+    if (e.target.matches("[data-cont]")) { items[i].cont = e.target.checked; draw(); } });
+  cards.addEventListener("click", (e) => { if (e.target.matches("[data-del]")) { items.splice(+e.target.closest(".card").dataset.i, 1); draw(); } });
+  document.getElementById("bf").addEventListener("submit", async (e) => {
+    e.preventDefault(); const err = document.getElementById("err"); err.hidden = true;
+    if (!items.length) { err.textContent = "사진을 골라 주세요."; err.hidden = false; return; }
+    const fd = new FormData(e.target); let g = -1, sid = "";
+    items.forEach((it, i) => { if (!it.cont || i === 0) { g++; sid = it.sid || ""; } fd.append("photos", it.blob, `p${i}.jpg`); fd.append("grp", g); fd.append("sid", sid); });
+    if (g + 1 > MAX) { err.textContent = `한 번에 ${MAX}명까지예요.`; err.hidden = false; return; }
+    const b = document.getElementById("go"); b.disabled = true; b.textContent = "올리는 중…";
+    try { const r = await fetch("/essay/batch", { method: "POST", body: fd }); const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "올리지 못했어요."); location.href = j.url; }
+    catch (x) { err.textContent = x.message; err.hidden = false; b.disabled = false; b.textContent = "한꺼번에 첨삭 만들기"; } });
+</script>
+{% endblock %}

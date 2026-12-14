@@ -4,6 +4,8 @@
 <p class="small"><a href="/essay">에세이 첨삭</a></p>
 <h1>{{ e.title }}</h1>
 <p class="lead">{% if e.student_name %}{{ e.student_name }} · {% endif %}{{ spec.GRADE_NAME.get(e.options.grade, "") }} · 설명 {{ spec.LANGS.get(e.options.lang, "") }} · {{ e.teacher.name if e.teacher else "" }} · {{ e.created_at|kst("%Y-%m-%d") }}</p>
+{% if e.options.batch %}<div class="bnav"><a href="/essay/batch/{{ e.options.batch }}">← {{ e.options.batch_title }} 전체 ({{ e.options.batch_no }}번)</a>
+  <span>{% if bprev %}<a class="btn ghost small" href="/essay/{{ bprev }}">← 앞 학생</a>{% endif %}{% if bnext %} <a class="btn small" href="/essay/{{ bnext }}">다음 학생 →</a>{% endif %}</span></div>{% endif %}
 {% if hw %}<div class="hwbar">
   <div><b>숙제로 낸 글</b> · {{ hw.title }} · {{ e.options.draft or 1 }}차 글
     {% if e.options.released %}<span class="tag ok">학생에게 보냄</span>{% elif e.status == "done" %}<span class="tag warn">선생님 확인 필요</span>{% endif %}</div>
@@ -64,7 +66,7 @@
 {% if not busy %}<form method="post" action="/essay/{{ e.id }}/delete" onsubmit="return confirm('지울까요?')"><button class="btn danger small" type="submit">지우기</button></form>{% endif %}
 <style>
 {% include "essay/_report_css.html" %}
-.report{font-size:15px}.hwbar{border:2px solid #E07A1F;border-radius:12px;padding:10px 14px;margin:0 0 12px;background:#FFF8F1}.hwbar .actions{margin-top:6px}
+.report{font-size:15px}.bnav{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--fill);border-radius:10px;padding:8px 12px;margin:0 0 12px}.hwbar{border:2px solid #E07A1F;border-radius:12px;padding:10px 14px;margin:0 0 12px;background:#FFF8F1}.hwbar .actions{margin-top:6px}
 .tag.ok{background:#E6F4EA;color:#2E7D3A}.tag.warn{background:#FFF0DD;color:#C45F0A}.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 12px}.mk input{min-width:140px}.secs-form{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.secs-form label{font-weight:400;display:flex;gap:5px;align-items:center;font-size:14px}.secs-form input{width:auto;margin:0}
 .ph{display:flex;gap:10px;flex-wrap:wrap}.ph img{max-height:360px;max-width:100%;border-radius:8px;border:1px solid var(--line)}
 @media (max-width:640px){.er-two{grid-template-columns:1fr}.er-rub{font-size:12px}}
