@@ -3,7 +3,7 @@ import secrets
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from .models import CareBook, CareBookUse, CareClassDay, CarePhoto, CarePhotoStudent, CareRecord, Student
@@ -127,6 +127,37 @@ def records_for(db: Session, student_id: int, since: date | None = None, limit: 
                                                         CareClassDay.day.in_({k[1] for k in keys}))).scalars():
             cds[(cd.class_id, cd.day)] = cd
     return [merged(r, cds.get((r.class_id, r.day))) for r in recs]
+
+
+def hw_result_line(t: dict, r) -> str:
+    """온라인 숙제 결과 한 줄 (학부모 알림·화면)."""
+    st = r.stages or {}
+    if t.get("kind") in ("check", "writing"):
+        return "완료" if r.done else "하는 중"
+    if t.get("retry") and r.attempts:
+        miss = len(r.detail or [])
+        if r.done:
+            return f"첫 시험 {r.best}점" + (f" · 틀린 {miss}개는 다시 풀어 모두 맞혔어요" if miss else " · 한 번에 다 맞혔어요")
+        return f"첫 시험 {r.best}점 · 틀린 단어 {len(st.get('left') or [])}개 다시 푸는 중"
+    if r.attempts:
+        return f"{r.best}점" + (" 통과" if r.done else f" (통과 {t.get('pass') or 0}점, 다시 도전 중)")
+    return "완료" if r.done else "아직"
+
+
+def homework_for_parent(db: Session, s: Student, limit: int = 8) -> list[dict]:
+    """학부모 화면: 학생이 온라인으로 한 숙제·단어 시험 (최근 것부터)."""
+    from .models import Homework, HomeworkResult
+    rows = db.execute(select(HomeworkResult, Homework).join(Homework, Homework.id == HomeworkResult.homework_id)
+                      .where(HomeworkResult.student_id == s.id, Homework.active.is_(True),
+                             or_(HomeworkResult.attempts > 0, HomeworkResult.done.is_(True)))
+                      .order_by(HomeworkResult.updated_at.desc()).limit(limit)).all()
+    out = []
+    for r, h in rows:
+        tasks = h.tasks or []
+        t = tasks[r.task] if r.task < len(tasks) else {}
+        out.append({"title": t.get("title") or h.title, "line": hw_result_line(t, r), "done": r.done, "late": r.late,
+                    "at": r.updated_at})
+    return out
 
 
 def push_text(name: str, m: dict) -> tuple[str, str]:

@@ -101,8 +101,22 @@ def _record(db: Session, s: Student, h: Homework, i: int, correct: int, total: i
     if ok and not r.done:
         r.done = True
         r.late = hspec.is_late(h.due)
+        db.commit()
+        _tell_parent(db, s, h, i, r)
     db.commit()
     return r
+
+
+def _tell_parent(db: Session, s: Student, h: Homework, i: int, r: HomeworkResult) -> None:
+    """학생이 온라인 숙제(단어 시험 등)를 끝내면 학부모 앱에 바로 알림."""
+    from .. import care, push
+    try:
+        t = h.tasks[i]
+        push.deliver_later(s.academy_id, [{"student_id": s.id, "title": f"{s.name} 숙제 완료 ✓",
+                                           "body": f"{t.get('title') or h.title}\n{care.hw_result_line(t, r)}"[:240],
+                                           "url": f"/p/{care.ensure_token(db, s)}#hw"}], "homework")
+    except Exception:  # noqa: BLE001 — 알림 실패가 숙제 저장을 막으면 안 됨
+        pass
 
 
 def _record_retry(db: Session, s: Student, h: Homework, i: int, correct: int, total: int, wrong: list, miss: list[int],
@@ -124,6 +138,8 @@ def _record_retry(db: Session, s: Student, h: Homework, i: int, correct: int, to
     if not miss and not r.done:
         r.done = True
         r.late = hspec.is_late(h.due)
+        db.commit()
+        _tell_parent(db, s, h, i, r)
     db.commit()
     return r
 

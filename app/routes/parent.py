@@ -87,6 +87,7 @@ def home(token: str, request: Request, m: str = "", preview: str = "", db: Sessi
                                   or_(CareNotice.class_id.is_(None), CareNotice.class_id == s.class_id))
     notices = list(db.execute(nq.order_by(CareNotice.important.desc(), CareNotice.id.desc()).limit(10)).scalars())
 
+    homework = care.homework_for_parent(db, s)
     reports = list(db.execute(select(CareReport).where(CareReport.student_id == s.id, CareReport.status == "public")
                               .order_by(CareReport.end.desc(), CareReport.id.desc()).limit(12)).scalars())
     photos: dict = {}
@@ -107,7 +108,7 @@ def home(token: str, request: Request, m: str = "", preview: str = "", db: Sessi
     prev_m = (month0 - timedelta(days=1)).replace(day=1)
     next_m = (month0 + timedelta(days=32)).replace(day=1)
     return render(request, "parent/home.html", {
-        "student": s, "academy": academy, "token": token, "sib_tabs": sib_tabs, "vapid": push.public_key(),
+        "student": s, "academy": academy, "token": token, "sib_tabs": sib_tabs, "homework": homework, "kst": care.KST, "vapid": push.public_key(),
         "recent": recs[:20], "month0": month0, "weeks": _calendar(month0.year, month0.month, attend), "counts": counts,
         "hw_rate": hw_rate, "scores": scores, "notices": notices, "reports": reports, "photos": photos, "extra_photo_days": extra_photo_days,
         "day_label": care.day_label, "is_new": is_new, "teacher_view": teacher_view,

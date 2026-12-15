@@ -32,6 +32,18 @@
 
   <section class="pc app" id="app-card" hidden aria-live="polite"></section>
 
+  {% if homework %}
+  <section class="pc" id="hw">
+    <h2>온라인 숙제 · 단어 시험</h2>
+    <ul class="hwl">
+      {% for x in homework %}
+      <li><span class="hwm {{ 'ok' if x.done else '' }}">{{ '완료' if x.done else '하는 중' }}</span>
+        <div><b>{{ x.title }}</b><br><span class="small muted">{{ x.line }}{% if x.late %} · 마감 지나서 함{% endif %} · {{ x.at.astimezone(kst).strftime('%-m/%-d %H:%M') if x.at else '' }}</span></div></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   {% if reports %}
   <section class="pc" id="reports">
     <h2>학습 리포트</h2>
