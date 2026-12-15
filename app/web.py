@@ -79,6 +79,18 @@ def owner_only(teacher: Teacher = Depends(current_teacher)) -> Teacher:
     return teacher
 
 
+def bank_admin(teacher: Teacher = Depends(owner_only)) -> Teacher:
+    """문법뱅크 전체(모든 학원이 같이 쓰는 문항)를 바꾸거나 내보내는 일: 처음 만든 학원(미래샘)의 원장만."""
+    from sqlalchemy import func, select
+    from .db import SessionLocal
+    from .models import Academy
+    with SessionLocal() as db:
+        first = db.scalar(select(func.min(Academy.id)))
+    if teacher.academy_id != first:
+        raise HTTPException(403, "문법뱅크 관리는 미래샘 원장 계정만 할 수 있어요.")
+    return teacher
+
+
 def flash(request: Request, message: str, kind: str = "ok"):
     request.session.setdefault("_flash", []).append({"kind": kind, "text": message})
 

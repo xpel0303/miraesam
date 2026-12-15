@@ -187,8 +187,8 @@ def change_pin(
 ):
     if not verify_pin(old_pin, teacher.pin_hash):
         flash(request, "지금 PIN이 맞지 않습니다.", "error")
-    elif not (new_pin.isdigit() and 4 <= len(new_pin) <= 8):
-        flash(request, "새 PIN은 숫자 4~8자리로 정해 주세요.", "error")
+    elif not (new_pin.isdigit() and 6 <= len(new_pin) <= 8):
+        flash(request, "새 PIN은 숫자 6~8자리로 정해 주세요.", "error")
     elif new_pin != new_pin2:
         flash(request, "새 PIN 확인이 맞지 않습니다.", "error")
     else:

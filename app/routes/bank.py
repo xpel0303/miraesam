@@ -16,7 +16,7 @@ from ..docx_builders import bank_docx
 from ..homework import spec as hspec
 from ..models import Academy, BankCart, BankConcept, BankQuestion, ClassGroup, Homework, HomeworkClass, Job, Teacher
 from ..pdf import render_pdf
-from ..web import current_teacher, flash, owner_only, render
+from ..web import bank_admin, current_teacher, flash, render
 
 router = APIRouter(prefix="/bank")
 PER_PAGE = 30
@@ -195,7 +195,7 @@ def sheet_docx(request: Request, teacher: Teacher = Depends(current_teacher), db
 
 
 @router.get("/export.json")
-def export(teacher: Teacher = Depends(owner_only), db: Session = Depends(get_db)):
+def export(teacher: Teacher = Depends(bank_admin), db: Session = Depends(get_db)):
     """전체 문항 내보내기 (가져오기와 같은 형식 + 검수 상태). 고친 내용·삭제 표시도 그대로."""
     rows = db.execute(select(BankQuestion).order_by(BankQuestion.ord)).scalars().all()
     data = [{**{k: getattr(r, k) for k in service.FIELDS}, "no": r.no, "page": r.page, "review": r.review} for r in rows]
@@ -205,7 +205,7 @@ def export(teacher: Teacher = Depends(owner_only), db: Session = Depends(get_db)
 
 
 @router.get("/export_units.json")
-def export_units(teacher: Teacher = Depends(owner_only), db: Session = Depends(get_db)):
+def export_units(teacher: Teacher = Depends(bank_admin), db: Session = Depends(get_db)):
     """교재 단원 묶음 목록 (분류 재배치용, 문항 원문 대신 예시 1~2개만)."""
     body = json.dumps(service.unit_groups(db), ensure_ascii=False)
     return Response(body, media_type="application/json",
@@ -213,7 +213,7 @@ def export_units(teacher: Teacher = Depends(owner_only), db: Session = Depends(g
 
 
 @router.post("/remap")
-async def remap_run(request: Request, file: UploadFile, teacher: Teacher = Depends(owner_only), db: Session = Depends(get_db)):
+async def remap_run(request: Request, file: UploadFile, teacher: Teacher = Depends(bank_admin), db: Session = Depends(get_db)):
     """분류 재배치 파일(JSON)을 올리면 작업으로 전체 문항 분류를 바꿈."""
     from ..jobs import enqueue
 
@@ -229,7 +229,7 @@ async def remap_run(request: Request, file: UploadFile, teacher: Teacher = Depen
 
 
 @router.post("/remap_rules")
-def remap_rules_run(request: Request, teacher: Teacher = Depends(owner_only), db: Session = Depends(get_db)):
+def remap_rules_run(request: Request, teacher: Teacher = Depends(bank_admin), db: Session = Depends(get_db)):
     """규칙(교재 학년 단계 + 기존 분류)으로 전체 문항 재배치."""
     from ..jobs import enqueue
 
@@ -238,7 +238,7 @@ def remap_rules_run(request: Request, teacher: Teacher = Depends(owner_only), db
 
 
 @router.post("/fill")
-def fill_run(request: Request, per_cat: int = Form(200), per_sub: int = Form(0), resume: int = Form(0), min_total: int = Form(0), teacher: Teacher = Depends(owner_only), db: Session = Depends(get_db)):
+def fill_run(request: Request, per_cat: int = Form(200), per_sub: int = Form(0), resume: int = Form(0), min_total: int = Form(0), teacher: Teacher = Depends(bank_admin), db: Session = Depends(get_db)):
     """문항이 하나도 없는 중분류를 AI 문항으로 채우기 (중분류마다 per_cat 문항)."""
     from ..handlers.bank import FILL_PAUSED
     if FILL_PAUSED:
@@ -260,7 +260,7 @@ def fill_run(request: Request, per_cat: int = Form(200), per_sub: int = Form(0),
 
 
 @router.get("/import")
-def import_page(request: Request, job: int | None = None, teacher: Teacher = Depends(owner_only), db: Session = Depends(get_db)):
+def import_page(request: Request, job: int | None = None, teacher: Teacher = Depends(bank_admin), db: Session = Depends(get_db)):
     from ..handlers.bank import FILL_PAUSED
     n = db.scalar(select(func.count()).select_from(BankQuestion)) or 0
     mapped = db.scalar(select(func.count()).select_from(BankQuestion).where(BankQuestion.sub_id != "")) or 0
@@ -299,7 +299,7 @@ def _fill_jobs(db: Session, teacher: Teacher) -> list[dict]:
 
 
 @router.post("/import")
-async def import_run(request: Request, file: UploadFile, teacher: Teacher = Depends(owner_only), db: Session = Depends(get_db)):
+async def import_run(request: Request, file: UploadFile, teacher: Teacher = Depends(bank_admin), db: Session = Depends(get_db)):
     with tempfile.NamedTemporaryFile(suffix=".json") as tmp:
         while chunk := await file.read(1024 * 1024):
             tmp.write(chunk)

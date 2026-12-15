@@ -12,7 +12,7 @@
     <div class="field"><label for="name">이름</label><input type="text" id="name" name="name" value="{{ form.name or '' }}" required></div>
     <div class="field"><label for="login_id">아이디 <span class="hint">영문·숫자 3자 이상</span></label><input type="text" id="login_id" name="login_id" value="{{ form.login_id or '' }}" autocapitalize="off" autocomplete="username" required></div>
     <div class="row">
-      <div class="field"><label for="pin">PIN <span class="hint">숫자 4~8자리</span></label><input type="password" id="pin" name="pin" inputmode="numeric" autocomplete="new-password" required></div>
+      <div class="field"><label for="pin">PIN <span class="hint">숫자 6~8자리</span></label><input type="password" id="pin" name="pin" inputmode="numeric" autocomplete="new-password" required></div>
       <div class="field"><label for="pin2">PIN 확인</label><input type="password" id="pin2" name="pin2" inputmode="numeric" autocomplete="new-password" required></div>
     </div>
     <button class="btn" type="submit" style="width:100%">합류하고 앱 설치하기</button>

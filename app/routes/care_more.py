@@ -575,14 +575,21 @@ async def report_ai(rid: int, db: Session = Depends(get_db), teacher: Teacher = 
     mine = {k: getattr(r, k) for k in ("summary", "strength", "goal", "message") if getattr(r, k)}
     if mine:
         lines.append("선생님이 이미 적어 둔 칸: " + str(mine))
+    # 개인정보: 학생 이름은 AI 에 보내지 않고 ○○ 로 바꿔 보냄 → 답에서 다시 이름으로
+    nm = (r.student.name or "").strip()
+    names = sorted({x for x in (nm, nm[1:] if len(nm) == 3 else "") if len(x) >= 2}, key=len, reverse=True)
+    text = "\n".join(lines)
+    for x in names:
+        text = text.replace(x, "○○")
+    text += "\n(학생 이름은 ○○ 로 적었어요. 글에서도 이름 자리에는 ○○ 를 그대로 써 주세요.)"
     try:
-        res = await asyncio.to_thread(llm.generate, key, "\n".join(lines), system=REPORT_SYSTEM, model=teacher.gemini_model or DEFAULT_GEMINI_MODEL,
+        res = await asyncio.to_thread(llm.generate, key, text, system=REPORT_SYSTEM, model=teacher.gemini_model or DEFAULT_GEMINI_MODEL,
                                       json_mode=True, temperature=0.6, max_tokens=3000)
     except llm.LLMError as e:
         return JSONResponse({"error": str(e)}, status_code=502)
     if not isinstance(res, dict):
         return JSONResponse({"error": "AI 답을 읽지 못했어요. 다시 눌러 주세요."}, status_code=502)
-    return {k: str(res.get(k) or "").strip() for k in ("grade", "summary", "strength", "goal", "message")}
+    return {k: str(res.get(k) or "").strip().replace("○○", nm or "학생") for k in ("grade", "summary", "strength", "goal", "message")}
 
 
 @router.get("/care/reports/{rid}/view")

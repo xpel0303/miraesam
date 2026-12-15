@@ -43,6 +43,8 @@ def login(request: Request, login_id: str = Form(...), pin: str = Form(...), db:
     throttle.clear(keys[:1])
     request.session.clear()
     request.session["teacher_id"] = teacher.id
+    if len(pin) < 6:
+        flash(request, "PIN이 짧아서 남이 맞히기 쉬워요. 설정 → 내 PIN 바꾸기에서 숫자 6자리 이상으로 바꿔 주세요.", "error")
     return _go("/")
 
 
@@ -92,21 +94,31 @@ def signup(
         return fail("아이디는 영문·숫자·밑줄(_)로 3자 이상 써 주세요.")
     if not name.strip():
         return fail("이름을 써 주세요.")
-    if not (pin.isdigit() and 4 <= len(pin) <= 8):
-        return fail("PIN은 숫자 4~8자리로 정해 주세요.")
+    if not (pin.isdigit() and 6 <= len(pin) <= 8):
+        return fail("PIN은 숫자 6~8자리로 정해 주세요.")
     if pin != pin2:
         return fail("PIN 확인이 맞지 않습니다.")
     if db.execute(select(Teacher).where(Teacher.login_id == login_id)).scalar_one_or_none():
         return fail("이미 쓰고 있는 아이디입니다.")
 
+    from .. import throttle
+    ipkey = [f"invite-ip:{throttle.client_ip(request)}"]
     if mode == "join":
+        wait = throttle.locked(ipkey, limit=10, window=15 * 60)
+        if wait:
+            return fail(f"초대 코드를 여러 번 틀려서 잠깐 막았어요. {wait}분 뒤에 다시 해 주세요.")
         academy = db.execute(
             select(Academy).where(Academy.invite_code == invite_code.strip().upper())
         ).scalar_one_or_none()
         if academy is None:
+            throttle.fail(ipkey)
             return fail("학원 초대 코드를 찾을 수 없습니다. 원장님께 코드를 다시 확인해 주세요.")
         role = "teacher"
     else:
+        # 새 학원 만들기: 아무나 못 하게 — 처음 한 번(학원이 하나도 없을 때)이나, 원장 계정으로 로그인했을 때만
+        me = db.get(Teacher, request.session.get("teacher_id") or 0)
+        if db.scalar(select(Academy.id).limit(1)) is not None and not (me and me.role == "owner"):
+            return fail("새 학원 만들기는 원장님 계정으로 로그인한 뒤에만 할 수 있어요. 선생님은 원장님이 보낸 초대 링크로 가입해 주세요.")
         if not academy_name.strip():
             return fail("학원 이름을 써 주세요.")
         code = make_code(8)

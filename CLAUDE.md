@@ -17,7 +17,7 @@
 - 커밋 메시지 끝에 공동 작성 표시 줄을 붙임.
 
 ## 구조
-- 보안(원장님 12/16): `app/throttle.py`(서버 메모리) — 선생님 로그인 아이디·IP 별 15분에 5번 틀리면 잠금(`auth.login`), 학생 /s/ 아래 404 가 한 IP 에서 15분에 20번이면 잠금(`main.student_code_guard`). Render(`RENDER=true`)에서는 세션 쿠키 https 전용.
+- 보안(원장님 12/16): `app/throttle.py`(서버 메모리) — 선생님 로그인 아이디·IP 별 15분에 5번 틀리면 잠금(`auth.login`), 학생 /s/ 아래 404 가 한 IP 에서 15분에 20번이면 잠금(`main.student_code_guard`). Render(`RENDER=true`)에서는 세션 쿠키 https 전용. 새 학원 만들기는 학원이 하나도 없을 때나 원장 로그인 상태에서만(`auth.signup`), 초대 코드 틀림 IP 별 15분 10번 잠금, 새 PIN 6~8자리(로그인 때 짧은 PIN 이면 바꾸라고 알림), 문법뱅크 관리(가져오기·내보내기·재배치·채우기)는 첫 학원 원장만(`web.bank_admin`), 월간 리포트 AI 코멘트는 학생 이름을 ○○ 로 바꿔 보냄.
 - FastAPI + Jinja2 + SQLAlchemy(Postgres), PDF는 WeasyPrint(별도 프로세스, `app/pdf.py`), 워드는 `app/docx_builders.py`.
 - 오래 걸리는 일은 작업 대기열: `app/jobs.py` (`@job_handler("이름")`, `enqueue(...)`, `ctx.step(글, 진행률)`, `ctx.gemini()`), 처리기는 `app/handlers/*.py`.
 - AI: Gemini, `app/llm.py` `generate(key, prompt, system=, model=, json_mode=True)`. 선생님별 키.
