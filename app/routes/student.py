@@ -108,8 +108,20 @@ def _record(db: Session, s: Student, h: Homework, i: int, correct: int, total: i
 
 
 def _tell_parent(db: Session, s: Student, h: Homework, i: int, r: HomeworkResult) -> None:
-    """학생이 온라인 숙제(단어 시험 등)를 끝내면 학부모 앱에 바로 알림."""
+    """학생이 온라인 숙제(단어 시험 등)를 끝내면 학습관리 그날 기록 '숙제' 칸에 O (비어 있을 때만) + 학부모 앱에 바로 알림."""
     from .. import care, push
+    from ..models import CareRecord
+    try:
+        d = care.today()
+        rec = db.execute(select(CareRecord).where(CareRecord.student_id == s.id, CareRecord.day == d)).scalar_one_or_none()
+        if rec is None:
+            rec = CareRecord(academy_id=s.academy_id, student_id=s.id, day=d, class_id=s.class_id, hw="O")
+            db.add(rec)
+        elif not rec.hw or rec.hw == "X":
+            rec.hw = "O"
+        db.commit()
+    except Exception:  # noqa: BLE001
+        db.rollback()
     try:
         t = h.tasks[i]
         push.deliver_later(s.academy_id, [{"student_id": s.id, "title": f"{s.name} 숙제 완료 ✓",
