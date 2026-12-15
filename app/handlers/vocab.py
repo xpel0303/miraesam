@@ -87,7 +87,8 @@ def build(ctx: JobContext) -> dict:
                     merged = {**spec.clean_entry(f), "word": words[i]["word"]}
                     if teacher_meaning:
                         merged["meaning"] = teacher_meaning  # 선생님이 적은 뜻은 그대로
-                    words[i] = {**spec.clean_entry(words[i]), **{k: v for k, v in merged.items() if v}}
+                    have = {k: v for k, v in spec.clean_entry(words[i]).items() if v}
+                    words[i] = {**spec.clean_entry(words[i]), **{k: v for k, v in merged.items() if v}, **have}  # 빈칸만 채움 (있던 유의어·반의어는 그대로)
                 _set(list_id, words=[dict(w) for w in words])  # 덩어리마다 저장
         if not words:
             raise llm.LLMError("단어를 하나도 받지 못했습니다.")

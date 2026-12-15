@@ -61,7 +61,10 @@ QUIZ_MODES = {
     "mc_ko": "뜻 보고 영어 고르기 (객관식)",
     "write_ko": "영어 보고 뜻 쓰기",
     "write_en": "뜻 보고 영어 쓰기",
+    "sent_mc": "예문 빈칸에 알맞은 단어 고르기 (객관식)",
+    "mix_mc": "뜻 고르기 + 예문 빈칸 고르기 섞어서 (객관식)",
 }
+CHOICE_MODES = ("mc_en", "mc_ko", "sent_mc", "mix_mc")
 
 
 # ---------------------------------------------------------------- 붙여 넣은 목록
@@ -139,19 +142,36 @@ def meanings_of(e: dict) -> list[str]:
     return [m.strip() for m in re.split(r"[,;/]", e.get("meaning", "")) if m.strip()]
 
 
-def build_quiz(words: list[dict], mode: str, count: int, seed: int) -> list[dict]:
-    """문항 목록. 정답은 서버에만 두고, 화면에는 prompt와 choices만 보냅니다."""
+def build_quiz(words: list[dict], mode: str, count: int, seed: int, only: list[int] | None = None) -> list[dict]:
+    """문항 목록. 정답은 서버에만 두고, 화면에는 prompt와 choices만 보냅니다.
+    문항마다 m(그 문항 방식): sent_mc·mix_mc 는 예문이 있는 단어만 예문 빈칸, 없으면 뜻 고르기.
+    only: 이 번호(words 기준) 단어만 — 틀린 단어 다시 풀기."""
     rng = random.Random(seed)
     pool = [w for w in words if w.get("word") and w.get("meaning")]
-    picked = rng.sample(pool, min(count, len(pool)))
+    cand = [w for i, w in enumerate(words) if i in set(only)] if only is not None else pool
+    cand = [w for w in cand if w.get("word") and w.get("meaning")]
+    picked = rng.sample(cand, min(count, len(cand)))
+    sent_ok = [w for w in picked if blank_sentence(w)]
+    if mode == "mix_mc":  # 예문 있는 단어 중 절반을 예문 빈칸으로
+        rng.shuffle(sent_ok)
+        sent_set = {id(w) for w in sent_ok[: max(1, (len(picked) + 1) // 2)]} if sent_ok else set()
+    elif mode == "sent_mc":
+        sent_set = {id(w) for w in sent_ok}
+    else:
+        sent_set = set()
     qs = []
     for w in picked:
-        if mode in ("mc_en", "write_ko"):
-            q = {"idx": words.index(w), "prompt": w["word"], "answer": w["meaning"]}
+        m = "sent_mc" if id(w) in sent_set else ("mc_en" if mode in ("sent_mc", "mix_mc") else mode)
+        q = {"idx": words.index(w), "m": m}
+        if m == "sent_mc":
+            sent, _form = blank_sentence(w)
+            q.update(prompt=sent, ko=w.get("example_ko", ""), answer=w["word"])
+        elif m in ("mc_en", "write_ko"):
+            q.update(prompt=w["word"], answer=w["meaning"])
         else:
-            q = {"idx": words.index(w), "prompt": w["meaning"], "answer": w["word"]}
-        if mode.startswith("mc"):
-            key = "meaning" if mode == "mc_en" else "word"
+            q.update(prompt=w["meaning"], answer=w["word"])
+        if m in ("mc_en", "mc_ko", "sent_mc"):
+            key = "meaning" if m == "mc_en" else "word"
             others = list({o[key] for o in pool if o is not w and o[key] != w[key]})
             rng.shuffle(others)
             choices = others[:3] + [w[key]]
@@ -162,13 +182,14 @@ def build_quiz(words: list[dict], mode: str, count: int, seed: int) -> list[dict
 
 
 def grade(words: list[dict], mode: str, idx: int, given: str) -> bool:
+    """mode 는 그 문항의 방식(build_quiz 의 q["m"])."""
     w = words[idx]
     given = (given or "").strip()
     if not given:
         return False
     if mode == "mc_en":
         return given == w["meaning"]
-    if mode == "mc_ko":
+    if mode in ("mc_ko", "sent_mc"):
         return given == w["word"]
     if mode == "write_en":
         return _norm(given) == _norm(w["word"])

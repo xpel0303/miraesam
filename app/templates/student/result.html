@@ -5,10 +5,14 @@
 <p class="score"><b>{{ r.correct }}</b> / {{ r.total }}</p>
 <p class="muted">{% if r.correct == r.total %}전부 맞았어요.{% elif r.wrong|length <= 3 %}거의 다 왔어요. 틀린 단어만 다시 보면 돼요.{% else %}틀린 {{ r.wrong|length }}개를 다시 보고 한 번 더 풀어 봐요.{% endif %}</p>
 
-{% if hw %}<p class="small" style="margin:0">{% if hw_done %}<b>숙제 통과!</b>{% else %}숙제 통과 점수는 {{ hw_pass }}점이에요. 다시 풀어서 넘어 봐요.{% endif %}</p>{% endif %}
+{% if hw and hw_retry %}<p class="small" style="margin:0">{% if hw_done %}<b>숙제 완료!</b> 모든 단어를 맞혔어요.{% else %}<b>틀린 단어 {{ hw_left }}개</b>를 아래에서 확인하고, 맞을 때까지 다시 풀어요.{% endif %}</p>
+{% elif hw %}<p class="small" style="margin:0">{% if hw_done %}<b>숙제 통과!</b>{% else %}숙제 통과 점수는 {{ hw_pass }}점이에요. 다시 풀어서 넘어 봐요.{% endif %}</p>{% endif %}
 <div class="actions" style="margin:16px 0">
-  {% if hw %}
-  <a class="btn {{ 'ghost' if hw_done else '' }}" href="/s/{{ code }}/hw/{{ hw.id }}/{{ hw_task }}?stage=test">다시 풀기</a>
+  {% if hw and hw_retry and hw_left %}
+  <a class="btn" href="/s/{{ code }}/hw/{{ hw.id }}/{{ hw_task }}?stage=test">틀린 {{ hw_left }}개 다시 풀기</a>
+  <a class="btn ghost" href="/s/{{ code }}/hw/{{ hw.id }}">숙제 목록으로</a>
+  {% elif hw %}
+  <a class="btn {{ 'ghost' if hw_done else '' }}" href="/s/{{ code }}/hw/{{ hw.id }}/{{ hw_task }}?stage=test{{ '&full=1' if hw_retry else '' }}">{{ '처음부터 다시 풀기' if hw_retry else '다시 풀기' }}</a>
   {% if hw_study %}<a class="btn ghost" href="/s/{{ code }}/hw/{{ hw.id }}/{{ hw_task }}">단계 화면으로</a>{% endif %}
   <a class="btn {{ '' if hw_done else 'ghost' }}" href="/s/{{ code }}/hw/{{ hw.id }}">숙제 목록으로</a>
   {% else %}
@@ -17,12 +21,12 @@
   {% endif %}
 </div>
 
-{% if r.wrong and (not hw or hw.options.reveal) %}
+{% if r.wrong and (not hw or hw.options.reveal or hw_retry) %}
 <div class="student-card">
   <h2>틀린 단어</h2>
   {% for row in rows if not row.ok %}
     <div class="wrong">
-      <p style="margin:0"><b>{{ row.prompt }}</b></p>
+      <p style="margin:0"><b>{{ row.prompt }}</b></p>{% if row.ko %}<p class="small muted" style="margin:2px 0 0">{{ row.ko }}</p>{% endif %}
       <p class="small" style="margin:2px 0 0">정답: <b>{{ row.answer }}</b>{% if row.given %} <span class="muted">· 내 답: {{ row.given }}</span>{% else %} <span class="muted">· 안 씀</span>{% endif %}</p>
     </div>
   {% endfor %}

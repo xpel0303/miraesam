@@ -2,20 +2,24 @@
 {% block title %}퀴즈 · {{ wl.title }}{% endblock %}
 {% block body %}
 <p class="small muted" style="margin:0">{% if hw %}숙제 · {% endif %}{{ wl.title }} · {{ modes[mode] }}</p>
+{% if retry %}<p class="small" style="margin:4px 0 0"><b>틀린 단어 다시 풀기</b> · 다 맞히면 숙제 완료!</p>{% endif %}
 <div class="qbar" aria-hidden="true"><i id="qbar"></i></div>
 <p class="small muted" id="qcount" aria-live="polite"></p>
 
 <form method="post" action="{{ action or ('/s/' ~ code ~ '/vocab/' ~ wl.id ~ '/quiz') }}" id="quiz">
-  <input type="hidden" name="mode" value="{{ mode }}"><input type="hidden" name="seed" value="{{ seed }}"><input type="hidden" name="count" value="{{ count }}">
+  <input type="hidden" name="mode" value="{{ mode }}"><input type="hidden" name="seed" value="{{ seed }}"><input type="hidden" name="count" value="{{ count }}">{% if retry %}<input type="hidden" name="retry" value="1">{% endif %}
   {% for q in qs %}
     <fieldset class="qcard" data-i="{{ loop.index0 }}">
       <legend class="small muted">{{ loop.index }} / {{ qs|length }}</legend>
-      <p class="qprompt {{ 'ko' if mode in ('mc_ko', 'write_en') else '' }}">{{ q.prompt }}</p>
+      {% set qm = q.m or mode %}
+      {% if qm == 'sent_mc' %}<p class="small muted" style="margin:0 0 4px">빈칸에 알맞은 단어를 고르세요.</p>{% endif %}
+      <p class="qprompt {{ 'ko' if qm in ('mc_ko', 'write_en') else '' }} {{ 'sent' if qm == 'sent_mc' else '' }}">{{ q.prompt }}</p>
+      {% if qm == 'sent_mc' and q.ko %}<p class="small muted" style="margin:-4px 0 8px">{{ q.ko }}</p>{% endif %}
       {% if q.choices %}
         <input type="hidden" name="a{{ loop.index0 }}" value="">
         <div class="choices">{% for c in q.choices %}<button type="button" class="choice" data-v="{{ c }}">{{ c }}</button>{% endfor %}</div>
       {% else %}
-        <input type="text" name="a{{ loop.index0 }}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="{{ '뜻을 쓰세요' if mode == 'write_ko' else '영어 단어를 쓰세요' }}" aria-label="답">
+        <input type="text" name="a{{ loop.index0 }}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="{{ '뜻을 쓰세요' if qm == 'write_ko' else '영어 단어를 쓰세요' }}" aria-label="답">
         <button type="button" class="btn next" style="width:100%;margin-top:10px">다음</button>
       {% endif %}
     </fieldset>

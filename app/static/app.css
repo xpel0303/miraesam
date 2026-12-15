@@ -242,6 +242,7 @@ details > summary { cursor: pointer; }
 .qcard { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 18px; margin: 0 0 12px; }
 .qprompt { font-size: 1.6rem; font-weight: 800; margin: 6px 0 16px; word-break: keep-all; }
 .qprompt.ko { font-size: 1.2rem; }
+.qprompt.sent { font-size: 1.1rem; line-height: 1.6; font-family: inherit !important; font-weight: 600 !important; word-break: normal; }
 .choices { display: grid; gap: 8px; }
 .choice { font: inherit; text-align: left; padding: 13px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); cursor: pointer; color: var(--ink); }
 .choice:hover { border-color: var(--ink-3); }

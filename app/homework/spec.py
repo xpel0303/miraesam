@@ -64,8 +64,18 @@ def stage_done(task: dict, r) -> dict:
     st = (r.stages or {}) if r is not None else {}
     out = {k: bool(st.get(k)) for k in stages_of(task) if k != "test"}
     if "test" in stages_of(task):
-        out["test"] = bool(r is not None and r.attempts and r.best >= (task.get("pass") or 0))
+        if task.get("retry"):
+            out["test"] = bool(r is not None and r.attempts and not retry_left(task, r))
+        else:
+            out["test"] = bool(r is not None and r.attempts and r.best >= (task.get("pass") or 0))
     return out
+
+
+def retry_left(task: dict, r) -> list[int]:
+    """'틀린 단어는 맞을 때까지' 숙제에서 아직 다시 맞혀야 하는 단어 번호."""
+    if not task.get("retry") or r is None:
+        return []
+    return [int(x) for x in ((r.stages or {}).get("left") or [])]
 
 
 def study_complete(task: dict, r) -> bool:
@@ -80,7 +90,7 @@ def task_words(wl, task: dict) -> list[dict]:
     return [w for w in wl.words if (w.get("src") or "") in srcs] if srcs else wl.words
 
 
-def task_vocab(wl, mode: str, count, pass_, stages: str = "test", srcs: list[str] | None = None) -> dict:
+def task_vocab(wl, mode: str, count, pass_, stages: str = "test", srcs: list[str] | None = None, retry: bool = False) -> dict:
     from ..vocab.spec import sources
     allsrc = sources(wl.words)
     srcs = [x for x in allsrc if x in set(srcs or [])]
@@ -94,7 +104,7 @@ def task_vocab(wl, mode: str, count, pass_, stages: str = "test", srcs: list[str
         count = min(n, 20)
     part = f" ({', '.join(x or '지문 표시 없음' for x in srcs[:4])}{' 외' if len(srcs) > 4 else ''})" if srcs else ""
     return {"kind": "vocab", "title": f"단어 퀴즈 · {wl.title}{part}", "list_id": wl.id, "mode": mode if mode in QUIZ_MODES else "mc_en",
-            "count": count, "pass": _pct(pass_, 80), "stages": STAGE_SETS.get(stages, STAGE_SETS["test"])[1], "srcs": srcs}
+            "count": count, "pass": _pct(pass_, 80), "stages": STAGE_SETS.get(stages, STAGE_SETS["test"])[1], "srcs": srcs, "retry": bool(retry)}
 
 
 def task_ox(wb, level: str, pass_) -> dict:
@@ -246,10 +256,11 @@ def summary_text(task: dict) -> str:
     k = task["kind"]
     if k == "vocab" and has_study(task):
         names = "·".join(STAGES[x] for x in stages_of(task) if x != "test")
-        tail = f" → 테스트 {task['count']}문제" + (f" {task['pass']}점 이상" if task["pass"] else "") if "test" in stages_of(task) else ""
+        tail = (f" → 테스트 {task['count']}문제" + (" · 틀린 단어는 맞을 때까지" if task.get("retry") else (f" {task['pass']}점 이상" if task["pass"] else ""))
+                if "test" in stages_of(task) else "")
         return names + tail
     if k == "vocab":
-        return f"{QUIZ_MODES.get(task['mode'], '')} {task['count']}문제" + (f" · {task['pass']}점 이상 통과" if task["pass"] else "")
+        return f"{QUIZ_MODES.get(task['mode'], '')} {task['count']}문제" + (" · 틀린 단어는 맞을 때까지" if task.get("retry") else (f" · {task['pass']}점 이상 통과" if task["pass"] else ""))
     if k == "ox":
         return f"{len(task['items'])}문항 ({OX_LEVELS.get(task.get('level'), '')})" + (f" · {task['pass']}점 이상 통과" if task["pass"] else "")
     if k == "omr":

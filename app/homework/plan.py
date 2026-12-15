@@ -88,7 +88,7 @@ def make_round(db, plan, wl, x: dict, due: str):
     from ..models import Homework, HomeworkClass
     st = plan.settings or {}
     srcs = [u for u in (x["new"], x["review"]) if u]
-    t = spec.task_vocab(wl, st.get("mode", "mc_en"), 9999, st.get("pass", 80), st.get("stages", "all"), srcs)
+    t = spec.task_vocab(wl, st.get("mode", "mc_en"), 9999, st.get("pass", 80), st.get("stages", "all"), srcs, retry=bool(st.get("retry")))
     label = " + ".join(f"{x['new']}" if u == x["new"] else f"{u} 복습" for u in srcs)
     t["title"] = f"단어 · {wl.title} ({label})"
     h = Homework(academy_id=plan.academy_id, teacher_id=plan.teacher_id, title=f"{plan.title} {x['r'] + 1}회 · {label}"[:120],

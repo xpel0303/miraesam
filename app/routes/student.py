@@ -82,6 +82,11 @@ def _hw_results(db: Session, s: Student, h: Homework) -> dict[int, HomeworkResul
     return {r.task: r for r in db.execute(select(HomeworkResult).where(HomeworkResult.homework_id == h.id, HomeworkResult.student_id == s.id)).scalars()}
 
 
+def _public(qs: list[dict]) -> list[dict]:
+    """화면에 보낼 문항 (정답 빼고)."""
+    return [{"prompt": q["prompt"], "choices": q.get("choices"), "m": q["m"], "ko": q.get("ko", "")} for q in qs]
+
+
 def _record(db: Session, s: Student, h: Homework, i: int, correct: int, total: int, wrong: list) -> HomeworkResult:
     t = h.tasks[i]
     pct, ok = hspec.pass_done(t, correct, total)
@@ -94,6 +99,29 @@ def _record(db: Session, s: Student, h: Homework, i: int, correct: int, total: i
     if pct >= (r.best or 0):
         r.best = pct
     if ok and not r.done:
+        r.done = True
+        r.late = hspec.is_late(h.due)
+    db.commit()
+    return r
+
+
+def _record_retry(db: Session, s: Student, h: Homework, i: int, correct: int, total: int, wrong: list, miss: list[int],
+                  again: bool) -> HomeworkResult:
+    """'틀린 단어는 맞을 때까지': 처음 전체 시험 점수는 best 에 남기고, 틀린 단어(left)가 다 없어지면 완료."""
+    r = _hw_results(db, s, h).get(i)
+    if r is None:
+        r = HomeworkResult(academy_id=h.academy_id, homework_id=h.id, student_id=s.id, task=i, attempts=0, best=0, stages={})
+        db.add(r)
+    st = dict(r.stages or {})
+    st["left"] = [] if r.done else miss  # 이미 완료한 뒤 연습으로 푼 건 남기지 않음
+    st["rounds"] = (st.get("rounds") or 0) + 1 if again else 0  # 다시 푼 횟수
+    r.stages = st
+    if not again:  # 전체 시험
+        pct = round(100 * correct / total) if total else 0
+        r.attempts = (r.attempts or 0) + 1
+        r.correct, r.total, r.detail = correct, total, [{"n": w["word"]} for w in wrong]
+        r.best = max(r.best or 0, pct)
+    if not miss and not r.done:
         r.done = True
         r.late = hspec.is_late(h.due)
     db.commit()
@@ -160,10 +188,10 @@ def quiz(code: str, lid: int, request: Request, mode: str = "mc_en", count: int 
     count = max(5, min(100, count))
     seed = secrets.randbits(31)
     qs = spec.build_quiz(wl.words, mode, count, seed)
-    if mode.startswith("mc") and len([w for w in wl.words if w.get("meaning")]) < 4:
-        mode = "write_ko" if mode == "mc_en" else "write_en"
+    if mode in spec.CHOICE_MODES and len([w for w in wl.words if w.get("meaning")]) < 4:
+        mode = "write_en" if mode == "mc_ko" else "write_ko"
         qs = spec.build_quiz(wl.words, mode, count, seed)
-    public = [{"prompt": q["prompt"], "choices": q.get("choices")} for q in qs]
+    public = _public(qs)
     return render(request, "student/quiz.html", {"student": s, "academy": db.get(Academy, s.academy_id), "wl": wl, "mode": mode, "modes": spec.QUIZ_MODES,
                                                  "qs": public, "seed": seed, "count": count, "code": s.access_code})
 
@@ -186,7 +214,7 @@ async def submit(code: str, lid: int, request: Request, db: Session = Depends(ge
     wrong, correct, rows = [], 0, []
     for i, q in enumerate(qs):
         given = str(f.get(f"a{i}", "")).strip()
-        ok = spec.grade(wl.words, mode, q["idx"], given)
+        ok = spec.grade(wl.words, q["m"], q["idx"], given)
         correct += ok
         w = wl.words[q["idx"]]
         rows.append({"prompt": q["prompt"], "answer": q["answer"], "given": given, "ok": ok})
@@ -401,9 +429,14 @@ def hw_task(code: str, hid: int, i: int, request: Request, db: Session = Depends
         if "test" not in hspec.stages_of(t):
             return RedirectResponse(f"/s/{s.access_code}/hw/{h.id}/{i}", status_code=303)
         seed = secrets.randbits(31)
-        qs = spec.build_quiz(hspec.task_words(wl, t), t["mode"], t["count"], seed)
-        public = [{"prompt": q["prompt"], "choices": q.get("choices")} for q in qs]
-        return render(request, "student/quiz.html", _ctx(db, s, wl=wl, mode=t["mode"], modes=spec.QUIZ_MODES, qs=public, seed=seed, count=t["count"],
+        left = hspec.retry_left(t, _hw_results(db, s, h).get(i))
+        if left and request.query_params.get("full") != "1":  # 틀린 단어만 다시 (맞을 때까지)
+            qs = spec.build_quiz(hspec.task_words(wl, t), t["mode"], len(left), seed, only=left)
+        else:
+            left = []
+            qs = spec.build_quiz(hspec.task_words(wl, t), t["mode"], t["count"], seed)
+        return render(request, "student/quiz.html", _ctx(db, s, wl=wl, mode=t["mode"], modes=spec.QUIZ_MODES, qs=_public(qs), seed=seed,
+                                                         count=len(qs) if left else t["count"], retry=bool(left),
                                                          hw=h, action=f"/s/{s.access_code}/hw/{h.id}/{i}"))
     if t["kind"] == "leveltest":
         from .leveltest import start_for_student
@@ -502,20 +535,27 @@ async def hw_submit(code: str, hid: int, i: int, request: Request, db: Session =
             raise HTTPException(400)
         mode = t["mode"]
         words = hspec.task_words(wl, t)
-        qs = spec.build_quiz(words, mode, count, seed)
-        wrong, correct, rows = [], 0, []
+        prev = _hw_results(db, s, h).get(i)
+        left = hspec.retry_left(t, prev) if f.get("retry") == "1" else []
+        qs = spec.build_quiz(words, mode, len(left), seed, only=left) if left else spec.build_quiz(words, mode, count, seed)
+        wrong, correct, rows, miss = [], 0, [], []
         for k, q in enumerate(qs):
             given = str(f.get(f"a{k}", "")).strip()
-            ok = spec.grade(words, mode, q["idx"], given)
+            ok = spec.grade(words, q["m"], q["idx"], given)
             correct += ok
-            rows.append({"prompt": q["prompt"], "answer": q["answer"], "given": given, "ok": ok})
+            rows.append({"prompt": q["prompt"], "answer": q["answer"], "given": given, "ok": ok, "ko": q.get("ko", "")})
             if not ok:
+                miss.append(q["idx"])
                 wrong.append({"word": words[q["idx"]]["word"], "answer": q["answer"], "given": given})
         qr = QuizResult(academy_id=s.academy_id, student_id=s.id, list_id=wl.id, mode=mode, total=len(qs), correct=correct, wrong=wrong)
         db.add(qr)
-        r = _record(db, s, h, i, correct, len(qs), [{"n": w["word"]} for w in wrong])
+        if t.get("retry"):
+            r = _record_retry(db, s, h, i, correct, len(qs), wrong, miss, again=bool(left))
+        else:
+            r = _record(db, s, h, i, correct, len(qs), [{"n": w["word"]} for w in wrong])
         return render(request, "student/result.html", _ctx(db, s, wl=wl, r=qr, rows=rows, mode=mode, modes=spec.QUIZ_MODES, count=count,
-                                                           hw=h, hw_task=i, hw_done=r.done, hw_pass=t["pass"], hw_study=hspec.has_study(t)))
+                                                           hw=h, hw_task=i, hw_done=r.done, hw_pass=t["pass"], hw_study=hspec.has_study(t),
+                                                           hw_retry=bool(t.get("retry")), hw_left=len(hspec.retry_left(t, r)), hw_again=bool(left)))
     if t["kind"] == "ox":
         correct, wrong = hspec.grade_ox(t, f)
         total = len(t["items"])

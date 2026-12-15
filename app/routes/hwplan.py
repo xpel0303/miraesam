@@ -54,7 +54,8 @@ def _read(f, db, teacher) -> tuple[dict, list[str]]:
             "settings": {"stages": g("stages", "all") if g("stages", "all") in hspec.STAGE_SETS else "all",
                          "mode": g("mode", "mc_en") if g("mode", "mc_en") in QUIZ_MODES else "mc_en",
                          "pass": max(0, min(100, int(g("pass", "80")))) if g("pass", "80").isdigit() else 80,
-                         "due": "same" if g("due") == "same" else "next"}}
+                         "due": "same" if g("due") == "same" else "next",
+                         "retry": f.get("retry") == "1"}}
     wl = db.get(WordList, form["list_id"]) if form["list_id"] else None
     if wl is None or wl.academy_id != teacher.academy_id:
         errs.append("단어장을 골라 주세요.")
@@ -74,7 +75,7 @@ def _read(f, db, teacher) -> tuple[dict, list[str]]:
 @router.get("/new")
 def new(request: Request, list_id: int = 0, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
     form = {"list_id": list_id, "class_ids": [], "weekdays": [0, 2, 4], "start_date": datetime.now(KST).date().isoformat(), "hour": 7,
-            "start_unit": 0, "gap": 2, "settings": {"stages": "all", "mode": "mc_en", "pass": 80, "due": "next"}}
+            "start_unit": 0, "gap": 2, "settings": {"stages": "all", "mode": "mix_mc", "pass": 80, "due": "next", "retry": True}}
     return render(request, "hwplan/new.html", _ctx(db, teacher, form=form))
 
 
@@ -88,7 +89,8 @@ async def create(request: Request, teacher: Teacher = Depends(current_teacher), 
     db.add(p)
     db.commit()
     made = P.catch_up(academy_id=teacher.academy_id)
-    flash(request, "자동 숙제 일정을 만들었어요." + (" 오늘 회차 숙제도 바로 냈어요." if made else " 정한 요일·시각이 되면 숙제가 저절로 나가요."))
+    flash(request, "자동 숙제 일정을 만들었어요." + (" 오늘 회차 숙제도 바로 냈어요." if made else " 정한 요일·시각이 되면 숙제가 저절로 나가요.")
+          + _need_examples(db, p, teacher))
     return _go(f"/homework/plans/{p.id}")
 
 
@@ -115,12 +117,65 @@ async def update(pid: int, request: Request, teacher: Teacher = Depends(current_
     if p.made:  # 이미 낸 회차가 있으면 단어장·시작 Day·복습 간격은 못 바꿈 (회차가 꼬이지 않게)
         for k in ("list_id", "start_unit", "gap", "start_date"):
             form.pop(k)
+    old_settings = dict(p.settings or {})
     for k, v in form.items():
         setattr(p, k, v)
+    if old_settings.get("resume"):
+        p.settings = {**p.settings, "resume": old_settings["resume"]}
     db.commit()
+    n = _apply_issued(db, p) if f.get("apply_issued") == "1" else 0
     P.catch_up(academy_id=teacher.academy_id)
-    flash(request, "바꿨어요. 앞으로 낼 숙제부터 적용돼요.")
+    flash(request, ("바꿨어요. " + (f"이미 낸 숙제 {n}개에도 새 테스트 방식을 적용했어요 (다 한 학생은 그대로 완료)." if n else "앞으로 낼 숙제부터 적용돼요."))
+          + _need_examples(db, p, teacher))
     return _go(f"/homework/plans/{pid}")
+
+
+def _apply_issued(db, p: HomeworkPlan) -> int:
+    """이미 낸 회차 숙제의 테스트 방식·통과 점수·맞을 때까지를 지금 설정으로 (이미 끝낸 학생은 완료 그대로)."""
+    from sqlalchemy.orm.attributes import flag_modified
+    from ..models import Homework
+    st = p.settings or {}
+    n = 0
+    hids = [int(v["hid"]) for v in (p.made or {}).values() if isinstance(v, dict) and v.get("hid")]
+    for h in db.execute(select(Homework).where(Homework.id.in_(hids or [0]))).scalars():
+        tasks = [dict(x) for x in (h.tasks or [])]
+        for x in tasks:
+            if x.get("kind") == "vocab":
+                x.update(mode=st.get("mode", "mc_en"), retry=bool(st.get("retry")),
+                         **{"pass": st.get("pass", 80), "stages": hspec.STAGE_SETS.get(st.get("stages", "all"), hspec.STAGE_SETS["all"])[1]})
+        h.tasks = tasks
+        flag_modified(h, "tasks")
+        n += 1
+    db.commit()
+    return n
+
+
+def _need_examples(db, p: HomeworkPlan, teacher: Teacher) -> str:
+    """예문 빈칸 문제를 고르면, 단어장에 예문이 없는 단어를 AI로 채움 (이미 돌고 있으면 그대로)."""
+    from ..jobs import enqueue
+    from ..models import Job
+    from ..vocab import spec as vspec
+    if (p.settings or {}).get("mode") not in ("sent_mc", "mix_mc"):
+        return ""
+    wl = db.get(WordList, p.list_id)
+    if wl is None:
+        return ""
+    need = [w for w in wl.words or [] if w.get("word") and not vspec.blank_sentence(w)]
+    if not need:
+        return ""
+    if wl.last_job_id:
+        j = db.get(Job, wl.last_job_id)
+        if j is not None and j.status in ("queued", "running"):
+            return f" 단어장 예문을 채우는 중이에요 (예문 없는 단어 {len(need)}개, 채우는 동안은 그 단어만 뜻 고르기로 나가요)."
+    if not teacher.gemini_key_enc:
+        return f" 단어장에 예문 없는 단어가 {len(need)}개 있어서 그 단어는 뜻 고르기로 나가요. 설정에 Gemini 키를 넣고 다시 저장하면 예문을 채워요."
+    # 단어가 안 들어간 예문은 비워서 → 다시 채움
+    wl.words = [{**w, "example": "", "example_ko": ""} if w.get("word") and not vspec.blank_sentence(w) else dict(w) for w in wl.words]
+    job = enqueue(db, academy_id=wl.academy_id, teacher_id=teacher.id, kind="vocab_build", title=f"단어장 예문 채우기 · {wl.title}",
+                  payload={"list_id": wl.id})
+    wl.last_job_id = job.id
+    db.commit()
+    return f" 단어장에 예문 없는 단어 {len(need)}개를 AI로 채우기 시작했어요 (몇 분 걸려요. 그동안은 그 단어만 뜻 고르기로 나가요)."
 
 
 @router.post("/{pid}/toggle")
