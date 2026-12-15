@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -30,7 +31,26 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
-app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY, session_cookie="hw_session", max_age=60 * 60 * 24 * 30, same_site="lax", https_only=False)
+app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY, session_cookie="hw_session", max_age=60 * 60 * 24 * 30, same_site="lax",
+                   https_only=os.getenv("RENDER") == "true")  # Render(https)에서는 쿠키를 https 로만
+
+
+@app.middleware("http")
+async def student_code_guard(request, call_next):
+    """학생 코드(/s/코드) 맞히기 막기: 한 곳(IP)에서 15분에 틀린 코드 20번이면 잠깐 잠금."""
+    from starlette.responses import HTMLResponse
+    from . import throttle
+    path = request.url.path
+    if not path.startswith("/s/"):
+        return await call_next(request)
+    key = [f"code-ip:{throttle.client_ip(request)}"]
+    wait = throttle.locked(key, limit=20, window=15 * 60)
+    if wait:
+        return HTMLResponse(f"<meta charset='utf-8'><p style='font:16px sans-serif;padding:24px'>잘못된 코드를 너무 많이 넣어서 잠깐 막았어요. {wait}분 뒤에 다시 해 주세요.</p>", 429)
+    resp = await call_next(request)
+    if resp.status_code == 404:  # 없는 코드 (학생은 평소 404 를 볼 일이 거의 없음)
+        throttle.fail(key)
+    return resp
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 for r in (auth, home, settings, roster, student, student_writing, briefing, care, care_more, parent, comprehension, analysis, summary, flow, textbook, vocab, grammar, variant, sentence, paraphrase, reports, hwplan, homework, exam, trend, mock, final, reading, essay, writing, leveltest, library, bank, ocr, pwa):

@@ -28,9 +28,19 @@ def login_page(request: Request):
 
 @router.post("/login")
 def login(request: Request, login_id: str = Form(...), pin: str = Form(...), db: Session = Depends(get_db)):
-    teacher = db.execute(select(Teacher).where(Teacher.login_id == login_id.strip().lower())).scalar_one_or_none()
+    from .. import throttle
+    lid = login_id.strip().lower()
+    keys = [f"login-id:{lid}", f"login-ip:{throttle.client_ip(request)}"]
+    wait = throttle.locked(keys, limit=5, window=15 * 60)
+    if wait:
+        return render(request, "login.html", {"error": f"PIN을 여러 번 틀려서 잠깐 잠갔어요. {wait}분 뒤에 다시 해 주세요.", "login_id": login_id}, 429)
+    teacher = db.execute(select(Teacher).where(Teacher.login_id == lid)).scalar_one_or_none()
     if teacher is None or not verify_pin(pin, teacher.pin_hash):
-        return render(request, "login.html", {"error": "아이디 또는 PIN이 맞지 않습니다.", "login_id": login_id}, 400)
+        throttle.fail(keys)
+        left = 5 - max(len(throttle._fails.get(k, [])) for k in keys)
+        msg = "아이디 또는 PIN이 맞지 않습니다." + (f" ({left}번 더 틀리면 15분 동안 잠겨요.)" if 0 < left <= 2 else " (15분 동안 잠겼어요.)" if left <= 0 else "")
+        return render(request, "login.html", {"error": msg, "login_id": login_id}, 400)
+    throttle.clear(keys[:1])
     request.session.clear()
     request.session["teacher_id"] = teacher.id
     return _go("/")

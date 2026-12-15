@@ -17,6 +17,7 @@
 - 커밋 메시지 끝에 공동 작성 표시 줄을 붙임.
 
 ## 구조
+- 보안(원장님 12/16): `app/throttle.py`(서버 메모리) — 선생님 로그인 아이디·IP 별 15분에 5번 틀리면 잠금(`auth.login`), 학생 /s/ 아래 404 가 한 IP 에서 15분에 20번이면 잠금(`main.student_code_guard`). Render(`RENDER=true`)에서는 세션 쿠키 https 전용.
 - FastAPI + Jinja2 + SQLAlchemy(Postgres), PDF는 WeasyPrint(별도 프로세스, `app/pdf.py`), 워드는 `app/docx_builders.py`.
 - 오래 걸리는 일은 작업 대기열: `app/jobs.py` (`@job_handler("이름")`, `enqueue(...)`, `ctx.step(글, 진행률)`, `ctx.gemini()`), 처리기는 `app/handlers/*.py`.
 - AI: Gemini, `app/llm.py` `generate(key, prompt, system=, model=, json_mode=True)`. 선생님별 키.
