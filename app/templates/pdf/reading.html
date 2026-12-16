@@ -171,7 +171,9 @@ tr { break-inside: avoid; }
 {% if d.summary_q %}<div class="box">요약문: {{ d.summary_q.text }}
   {% if key %}<br><span class="a">(A) {{ d.summary_q.a }} &nbsp; (B) {{ d.summary_q.b }} — 근거 {% for b in d.summary_q.basis %}{{ spec.NUM[b - 1] }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
   {% else %}<br>(A) ________ (B) ________ &nbsp; 근거 문장 번호: ______{% endif %}</div>{% endif %}
-{% if d.para %}<table><tr><th>지문 표현</th><th>요약문·바꿔 쓴 표현</th></tr>{% for p in d.para %}<tr><td>{{ p.src }}</td>{{ blank(p.dst) }}</tr>{% endfor %}</table>{% endif %}
+{% set paras = spec.good_para(d.summary_q, d.para) %}
+{% if paras %}<p class="note" style="margin:4pt 0 2pt">지문 표현이 요약문에서 어떤 말로 바뀌었는지 요약문에서 찾아 쓰세요.</p>
+<table><tr><th>지문 표현</th><th>요약문에서 바뀐 표현</th></tr>{% for p in paras %}<tr><td>{{ p.src }}</td>{{ blank(p.dst) }}</tr>{% endfor %}</table>{% endif %}
 <h2>한 문장 요약 + 서술형 변환</h2>
 <div class="box"><b>영어 한 문장 요약</b> <span class="note">(15~25단어, 지문 어구를 4단어 이상 그대로 쓰지 않기)</span>
   {% if key %}{% for x in d.summary %}<div class="a">{{ loop.index }}) {{ x }}</div>{% endfor %}{% else %}<div class="ln"></div><div class="ln"></div>{% endif %}</div>

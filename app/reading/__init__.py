@@ -68,7 +68,7 @@ def prompt(level: str, text: str) -> str:
  "topic": {"n": 주제문 번호, "ko": "주제 한 줄"}, "develop": "통념→반박|문제→해결|주장→근거|비교·대조",
  "clues": [{"kind": "연결어|지시어|a→the|대명사", "expr": "지문 표현 그대로", "n": 번호, "link": "몇 번 문장의 무엇과 이어지는지 한 줄"}],   // 4~6개
  "summary_q": {"text": "지문 요약문 (A)와 (B) 두 빈칸 포함, 영어", "a": "(A) 정답 단어", "b": "(B) 정답 단어", "basis": [근거 문장 번호]},
- "para": [{"src": "지문 표현(번호)", "dst": "요약문·바꿔 쓴 표현"}],   // 3~5개
+ "para": [{"src": "지문 표현 그대로 (번호)", "dst": "위 요약문(빈칸에 정답을 넣은 문장) 안에 글자 그대로 있는 표현"}],   // 3~5개. 지문 표현이 요약문에서 어떤 말로 바뀌었는지 짝짓기 — dst 는 반드시 요약문에 실제로 있는 낱말·어구(빈칸 정답 포함). 요약문에 없는 새 표현을 지어내지 말 것
  "summary": ["영어 한 문장 요약 모범 1 (15~25단어, 지문 어구 4단어 이상 그대로 쓰지 않기)", "모범 2"],
  "map": {"nodes": [{"tag": "통념|주장|문제|원인|근거|예시|반론|결과|해결|대조|결론", "text": "그 단계 핵심을 짧은 우리말로 (18자 안팎)", "key": "핵심 개념 영어 (지문 그대로)", "n": 문장번호}],
          "links": ["화살표 이름: 반박|근거|예시|그래서|대조|해결|부연 — 상자 수보다 1개 적게"]},   // 지문 도식화(논리 흐름), 상자 5~7개, 글 순서대로
@@ -87,6 +87,20 @@ def _norm(t: str) -> str:
 
 def _in(part: str, sent: str) -> bool:
     return bool(part) and _norm(part) in _norm(sent)
+
+
+def summary_filled(sq: dict | None) -> str:
+    """요약문 빈칸 (A)(B)에 정답을 넣은 문장."""
+    if not sq:
+        return ""
+    s = re.sub(r"\(A\)\s*_*", f" {sq.get('a', '')} ", sq.get("text") or "")
+    return re.sub(r"\(B\)\s*_*", f" {sq.get('b', '')} ", s)
+
+
+def good_para(sq: dict | None, para: list[dict]) -> list[dict]:
+    """패러프레이즈 짝 중 '바꿔 쓴 표현'이 요약문(정답 넣은 것)에 실제로 있는 것만."""
+    full = summary_filled(sq)
+    return [p for p in para or [] if full and _in(p.get("dst"), full)]
 
 
 def _num(x, n: int) -> int | None:
@@ -180,7 +194,7 @@ def clean(level: str, raw, text: str) -> dict:
     sq = raw.get("summary_q") or {}
     out["summary_q"] = {"text": _s(sq.get("text"), 300), "a": _s(sq.get("a"), 30), "b": _s(sq.get("b"), 30),
                         "basis": [x for x in (_num(b, n) for b in (sq.get("basis") or [])) if x]} if sq.get("text") else None
-    out["para"] = [{"src": _s(p.get("src"), 140), "dst": _s(p.get("dst"), 140)} for p in raw.get("para") or [] if p.get("src")][:5]
+    out["para"] = good_para(out["summary_q"], [{"src": _s(p.get("src"), 140), "dst": _s(p.get("dst"), 140)} for p in raw.get("para") or [] if p.get("src")])[:5]
     out["summary"] = [_s(x, 300) for x in raw.get("summary") or []][:2]
     out["map"] = clean_map(level, raw, text, n)
     rws = []
