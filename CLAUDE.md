@@ -45,6 +45,7 @@
 - **홈 화면 앱(PWA)**: `routes/pwa.py`(manifest·sw.js), `templates/_pwa_head.html`·`_pwa_install.html`, 아이콘 `static/icons/`. 서비스 워커는 저장 안 함(늘 서버에서) → 배포하면 앱도 바로 바뀜. 학생 화면에서 설치하면 '미래샘 숙제'(그 학생 코드로 시작), 선생님 화면에서 설치하면 '미래샘 교사' — 한 폰에 둘 다 깔 수 있음.
 - **앱 이름·아이콘 = 학원 것** (`app/pwa_brand.py`, Jinja 전역 `pwa_brand`): 앱 이름은 학원 이름(선생님 '○○ 교사', 학생 '○○ 숙제', 학부모 '○○ 학생이름'), 아이콘은 설정 '휴대폰 앱 아이콘'(`academies.app_icon`, DB에만) → 없으면 학원 로고 → 없으면 미래샘. `/app-icon/{학원id}-{크기}.png` 가 정사각 PNG로 그림. 선생님 앱 manifest 는 `?a=학원id`. 지금 앱 아이콘은 원장님이 고른 ARA DNA 로고(DB에만).
 - **학원 브랜드 화면**: 선생님 화면 왼쪽 위 = 학원 로고(`academies.logo`, 없으면 앱 아이콘) + 학원 이름, 미래샘은 메뉴 맨 아래 'powered by 미래샘 영어연구소'로 작게. `web.render` 가 선생님 화면에서 APP_NAME 을 학원 이름으로 바꿔 탭 제목도 학원 이름.
+- **학생 완전 삭제** (원장님 12/16, 학생 명단 고치기 칸 '완전 삭제', `roster.delete_student`): 숙제·시험·퀴즈 결과, 학습관리 기록·교재 연결·사진 연결·리포트, 학생/학부모 알림 연결·알림 기록, 에세이와 그 사진·PDF 삭제, 레벨테스트 결과는 학생 연결만 끊음, 형제 묶음에 한 명 남으면 풀기. 퇴원은 그대로.
 - **선생님 계정 지우기** (설정 선생님 표, `/settings/teachers/{id}/delete`, 원장만): 다른 표의 teacher_id 는 NULL 로(bank_carts 는 삭제), 자료·숙제는 남음.
 - **선생님 권한** (`teachers.perms`, `Teacher.can(key)`, `features.PATHS`/`feature_of`): 설정 '선생님 권한'에서 선생님마다 열 메뉴(기능 key)를 고름. None=전부, 원장은 늘 전부. 새로 합류한 선생님은 기본 ['care'](학습관리만). `current_teacher` 가 주소로 기능을 찾아 막고(`NoPermission` → `no_permission.html` 403), 메뉴·첫 화면은 Jinja 테스트 `allowed` 로 거름. 학습관리(care) = /care·/homework·/reports·/up/.
 - **선생님 초대 링크** `/join/{invite_code}` (`join.html`): 학원 아이콘·이름 보이는 가입 화면 → 가입하면 `/?app=1` 로 가서 앱 설치 띠를 꼭 띄움. 설정 '선생님' 칸에 링크 복사·카톡 문구 복사.

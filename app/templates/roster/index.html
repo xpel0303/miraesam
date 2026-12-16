@@ -111,6 +111,8 @@
                 <button class="btn small" type="submit">저장</button>
                 <button class="btn ghost small" type="submit" formaction="/roster/students/{{ s.id }}/code" onclick="return confirm('접속 코드를 새로 만들까요? 예전 코드로는 들어올 수 없게 됩니다.')">접속 코드 새로 만들기</button>
                 <button class="btn danger small" type="submit" formaction="/roster/students/{{ s.id }}/toggle">{{ "퇴원 처리" if s.active else "재원으로 되돌리기" }}</button>
+                <button class="btn danger small" type="submit" formaction="/roster/students/{{ s.id }}/delete" style="margin-left:auto"
+                        onclick="return confirm('{{ s.name }} 학생을 완전히 삭제할까요?\n\n숙제·시험 결과, 학습관리 기록, 사진 연결, 학부모 알림 연결, 에세이까지 모두 지워지고 되돌릴 수 없어요.\n(기록을 남기려면 \'퇴원 처리\'를 쓰세요.)')">완전 삭제</button>
               </div>
             </form>
           </td>

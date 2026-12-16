@@ -239,6 +239,38 @@ def edit_student(
     return _back()
 
 
+@router.post("/students/{sid}/delete")
+def delete_student(sid: int, request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
+    """학생 완전 삭제 (퇴원과 달리 기록까지 모두 지움, 되돌릴 수 없음)."""
+    from sqlalchemy import delete as _del, update as _upd
+    from .. import models as M
+    s = _own(db, Student, sid, teacher)
+    name, active = s.name, s.active
+    # 에세이(숙제로 낸 글)와 그 사진·PDF
+    files: set[int] = set()
+    for e in db.execute(select(M.Essay).where(M.Essay.student_id == s.id)).scalars():
+        files.update(int(x) for x in ((e.options or {}).get("photos") or []) if str(x).isdigit())
+        if e.file_id:
+            files.add(e.file_id)
+    db.execute(_del(M.Essay).where(M.Essay.student_id == s.id))
+    for model in (M.QuizResult, M.ExamResponse, M.HomeworkResult, M.PushSub, M.CareRecord, M.ParentPushSub, M.PushLog,
+                  M.CareBookUse, M.CarePhotoStudent, M.CareReport):
+        db.execute(_del(model).where(model.student_id == s.id))
+    db.execute(_upd(M.LevelResult).where(M.LevelResult.student_id == s.id).values(student_id=None))
+    if files:
+        db.execute(_del(M.StoredFile).where(M.StoredFile.id.in_(files), M.StoredFile.academy_id == teacher.academy_id))
+    fam = s.family
+    db.delete(s)
+    db.flush()
+    if fam:  # 형제 묶음에 한 명만 남으면 풀기
+        rest = list(db.execute(select(Student).where(Student.academy_id == teacher.academy_id, Student.family == fam)).scalars())
+        if len(rest) == 1:
+            rest[0].family = None
+    db.commit()
+    flash(request, f"{name} 학생을 완전히 삭제했어요.")
+    return _back(inactive="" if active else "1")
+
+
 @router.post("/students/{sid}/toggle")
 def toggle_student(sid: int, request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
     s = _own(db, Student, sid, teacher)
