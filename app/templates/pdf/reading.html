@@ -137,9 +137,15 @@ tr { break-inside: avoid; }
   <div style="margin-top:4pt">(A) {% if key %}<span class="a">{{ d.summary.a }}</span>{% else %}<span class="ul"></span>{% endif %} &nbsp;&nbsp; (B) {% if key %}<span class="a">{{ d.summary.b }}</span>{% else %}<span class="ul"></span>{% endif %}</div></div>{% endif %}
 
 {% if d.grammar %}<h2>STEP {{ 4 if (d.map or d.summary) else 3 }} · 지문 속 문법 한 가지</h2>
-{% for g in d.grammar %}<div class="box"><div><b>{{ spec.NUM[g.n - 1] }} {{ g.where }}</b> <span class="tagn">{{ g.name }}</span></div>
-  <div class="tip"><b>쉽게 말하면</b> {{ g.easy }}</div>
-  <div style="margin-top:4pt">연습: 알맞은 것에 ○ — {{ g.q }}{% if key %} <span class="a">→ {{ g.answer }}</span>{% endif %}</div></div>{% endfor %}{% endif %}
+{% for g in d.grammar %}<div class="box">
+  {% if g.pick %}<div><b>{{ spec.NUM[g.n - 1] }}</b> 지문에서 알맞은 것에 ○ — <b>{{ g.pick }}</b>{% if key %} <span class="a">→ {{ g.pick_answer }}</span>{% endif %}</div>
+  {% else %}<div><b>{{ spec.NUM[g.n - 1] }} {{ g.where }}</b></div>{% endif %}
+  {% if key %}<div style="margin-top:3pt"><span class="tagn">{{ g.name }}</span></div><div class="tip"><b>쉽게 말하면</b> {{ g.easy }}</div>
+  {% elif g.hint %}<div class="tip"><b>힌트</b> {{ g.hint }}</div>
+  {% else %}<div class="tip"><b>힌트</b> {{ g.name }}</div>{% endif %}
+  {% if not key %}<div class="small" style="margin-top:3pt">왜 그렇게 골랐는지 한 줄로: <span class="ul" style="min-width:60%"></span></div>{% endif %}
+  {% for x in spec.grammar_qs(g) %}<div style="margin-top:4pt">연습 {{ loop.index }}: 알맞은 것에 ○ — {{ x.q }}{% if key %} <span class="a">→ {{ x.answer }}</span>{% endif %}</div>{% endfor %}
+</div>{% endfor %}{% endif %}
 
 {% elif level == "mid" %}
 <h2>③ 긴 문장 해부지</h2>

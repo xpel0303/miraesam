@@ -60,8 +60,12 @@ def prompt(level: str, text: str) -> str:
  "refs": [{"word": "지시어(지문 그대로, 예: this belief, it)", "n": 번호, "choices": ["가리키는 말 후보 3개 (지문 표현 그대로)"], "answer": 정답 위치 0|1|2, "ko": "우리말 뜻"}],   // 2개
  "map": {"nodes": [{"tag": "통념|주장|문제|원인|이유|예시|결과|해결|대조|결론", "text": "그 단계 핵심을 짧은 우리말로 (15자 안팎)", "key": "핵심 개념 영어 1~3단어 (지문 그대로)", "n": 문장번호}],
          "links": ["노드 사이 화살표 이름: 반박|이유|예시|그래서|대조|해결 — 노드 수보다 1개 적게"]},   // 지문 도식화: 긴 지문 → 핵심 개념 → 개념 간 관계 → 화살표 흐름, 노드 4~6개, 글 순서대로
- "grammar": [{"n": 번호, "where": "지문 속 해당 부분(그대로)", "name": "문법 이름", "easy": "중학생이 바로 아는 설명 1~2줄 (이걸 알면 해석이 어떻게 쉬워지는지)",
-              "q": "연습 문장 1개, 고를 자리를 [A / B] 로 (예: People who [live / lives] here are kind.)", "answer": "정답 낱말"}]   // 1~2개, 내신 단골(수일치·능수동·what/that·-ing/p.p.·to부정사/동명사) 우선
+ "grammar": [{"n": 번호, "where": "지문 속 해당 부분(그대로)", "name": "문법 이름", "easy": "중학생이 바로 아는 설명 1~2줄 (정답지에만 실림)",
+              "pick": "where 와 같은 어구인데 시험 자리를 [정답 / 오답] 으로 바꾼 것 (예: institutions that [lack / lacks] accountability) — 정답·오답 순서는 섞어도 됨",
+              "pick_answer": "pick 의 정답 낱말 (where 에 있는 그대로)",
+              "hint": "답을 말하지 않고 어디를 보면 되는지만 (예: that 앞에서 꾸밈을 받는 명사를 찾아보세요) — 정답 낱말·'복수형을 써야' 같은 결론 금지",
+              "qs": [{"q": "연습 문장, 고를 자리를 [A / B] 로", "answer": "정답 낱말"}]}]   // 1~2개, 내신 단골(수일치·능수동·what/that·-ing/p.p.·to부정사/동명사) 우선
+   // qs 는 2개: 1번은 지문과 비슷한 쉬운 것, 2번은 함정(꾸밈말이 끼어 주어와 동사가 멀거나, 앞 명사가 단수/복수 반대이거나, 정답이 지문과 반대쪽)
 }"""
     return head + """고등 논리 독해 워크시트입니다. 다음 JSON 을 채우세요.
 {
@@ -87,6 +91,17 @@ def _norm(t: str) -> str:
 
 def _in(part: str, sent: str) -> bool:
     return bool(part) and _norm(part) in _norm(sent)
+
+
+def _choice_ok(q, answer) -> bool:
+    """[A / B] 자리가 하나 있고 정답이 그 안의 보기 중 하나."""
+    m = re.findall(r"\[([^\]/]+)/([^\]]+)\]", str(q or ""))
+    return len(m) == 1 and _norm(answer) in (_norm(m[0][0]), _norm(m[0][1]))
+
+
+def grammar_qs(g: dict) -> list[dict]:
+    """옛 자료(q 하나)와 새 자료(qs) 모두."""
+    return g.get("qs") or ([{"q": g["q"], "answer": g.get("answer", "")}] if g.get("q") else [])
 
 
 def summary_filled(sq: dict | None) -> str:
@@ -181,10 +196,26 @@ def clean(level: str, raw, text: str) -> dict:
         bank = [_s(b, 20) for b in sm.get("bank") or [] if _s(b)][:4]
         ok = sm.get("text") and "(A)" in sm["text"] and "(B)" in sm["text"] and _s(sm.get("a")) in bank and _s(sm.get("b")) in bank
         out["summary"] = {"text": _s(sm.get("text"), 160), "a": _s(sm.get("a"), 20), "b": _s(sm.get("b"), 20), "bank": bank} if ok else None
-        out["grammar"] = [{"n": _num(g.get("n"), n), "where": _s(g.get("where"), 120), "name": _s(g.get("name"), 40), "easy": _s(g.get("easy"), 160),
-                           "q": _s(g.get("q"), 160), "answer": _s(g.get("answer"), 30)}
-                          for g in raw.get("grammar") or [] if _num(g.get("n"), n) and _in(g.get("where"), sents[_num(g.get("n"), n) - 1])
-                          and re.search(r"\[[^\]/]+/[^\]]+\]", str(g.get("q") or ""))][:2]
+        out["grammar"] = []
+        for g in raw.get("grammar") or []:
+            k = _num(g.get("n"), n)
+            if not k or not _in(g.get("where"), sents[k - 1]):
+                continue
+            qs = [{"q": _s(x.get("q"), 160), "answer": _s(x.get("answer"), 30)} for x in (g.get("qs") or [])
+                  if isinstance(x, dict) and _choice_ok(x.get("q"), x.get("answer"))]
+            if not qs and _choice_ok(g.get("q"), g.get("answer")):
+                qs = [{"q": _s(g.get("q"), 160), "answer": _s(g.get("answer"), 30)}]
+            if not qs:
+                continue
+            pick, pa = _s(g.get("pick"), 160), _s(g.get("pick_answer"), 30)
+            if not (_choice_ok(pick, pa) and _norm(re.sub(r"\[[^\]]*\]", pa, pick)) == _norm(g.get("where"))):
+                pick, pa = "", ""
+            hint = _s(g.get("hint"), 120)
+            if hint and any(_norm(a) and _norm(a) in _norm(hint) for a in [pa] + [x["answer"] for x in qs]):
+                hint = ""  # 답이 보이는 힌트는 버림
+            out["grammar"].append({"n": k, "where": _s(g.get("where"), 120), "name": _s(g.get("name"), 40), "easy": _s(g.get("easy"), 160),
+                                   "pick": pick, "pick_answer": pa, "hint": hint, "qs": qs[:2]})
+        out["grammar"] = out["grammar"][:2]
         return out
     t = raw.get("topic") or {}
     out["topic"] = {"n": _num(t.get("n"), n), "ko": _s(t.get("ko"), 120)}

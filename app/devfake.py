@@ -522,7 +522,10 @@ def _reading(prompt: str) -> dict:
                 "refs": [{"word": words(ns[2])[0], "n": ns[2], "choices": ["[가짜] 하나", "[가짜] 둘", "[가짜] 셋"], "answer": 1, "ko": "[가짜] 뜻"}],
                 "map": {"nodes": [{"tag": t, "text": f"[가짜] {t} 핵심", "key": "", "n": ns[min(i, len(ns) - 1)]} for i, t in enumerate(["통념", "주장", "이유", "예시", "결론"])],
                         "links": ["반박", "이유", "예시", "그래서"]},
-                "grammar": [{"n": ns[0], "where": " ".join(words(ns[0])[:3]), "name": "[가짜] 문법", "easy": "[가짜] 쉬운 설명", "q": "People who [live / lives] here are kind.", "answer": "live"}]}
+                "grammar": [{"n": ns[0], "where": " ".join(words(ns[0])[:3]), "name": "[가짜] 문법", "easy": "[가짜] 쉬운 설명",
+                             "pick": " ".join(words(ns[0])[:2] + [f"[{words(ns[0])[2]} / xxx]"]), "pick_answer": words(ns[0])[2], "hint": "[가짜] 어디를 볼지 힌트",
+                             "qs": [{"q": "People who [live / lives] here are kind.", "answer": "live"},
+                                    {"q": "The box of old books [is / are] heavy.", "answer": "is"}]}]}
     return {"topic": {"n": ns[0], "ko": "[가짜] 주제"}, "develop": "통념→반박",
             "clues": [{"kind": "연결어", "expr": words(n)[0], "n": n, "link": "[가짜] 앞 문장과 이어짐"} for n in ns[1:5]],
             "summary_q": {"text": "[fake] People are more (A) ____ when they have (B) ____ options.", "a": "satisfied", "b": "fewer", "basis": ns[-2:]},
