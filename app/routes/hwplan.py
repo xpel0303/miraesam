@@ -38,7 +38,9 @@ def _lists(db, teacher):
 def _ctx(db, teacher, **kw):
     classes = list(db.execute(select(ClassGroup).where(ClassGroup.academy_id == teacher.academy_id, ClassGroup.active.is_(True))
                               .order_by(ClassGroup.name)).scalars())
+    from .homework import roster
     return {"teacher": teacher, "classes": classes, "lists": _lists(db, teacher), "weekdays": P.WEEKDAYS, "hours": HOURS,
+            "roster": roster(db, teacher.academy_id),
             "stage_sets": hspec.STAGE_SETS, "modes": QUIZ_MODES, "active": "care", **kw}
 
 
@@ -67,6 +69,13 @@ def _read(f, db, teacher) -> tuple[dict, list[str]]:
         datetime.strptime(form["start_date"], "%Y-%m-%d")
     except ValueError:
         errs.append("시작 날짜를 골라 주세요.")
+    if f.get("pick_students") == "1" and form["class_ids"]:  # 반 안에서 일부 학생만
+        from ..models import Student
+        everyone = set(db.execute(select(Student.id).where(Student.academy_id == teacher.academy_id, Student.class_id.in_(form["class_ids"]),
+                                                          Student.active.is_(True))).scalars())
+        chosen = {int(x) for x in f.getlist("student_id") if str(x).isdigit()} & everyone
+        if chosen and chosen != everyone:
+            form["settings"]["students"] = sorted(chosen)
     if not form["title"]:
         form["title"] = (wl.title if wl else "단어 숙제")[:80]
     return form, errs
@@ -131,7 +140,7 @@ async def update(pid: int, request: Request, teacher: Teacher = Depends(current_
 
 
 def _apply_issued(db, p: HomeworkPlan) -> int:
-    """이미 낸 회차 숙제의 테스트 방식·통과 점수·맞을 때까지를 지금 설정으로 (이미 끝낸 학생은 완료 그대로)."""
+    """이미 낸 회차 숙제의 받는 학생·테스트 방식·통과 점수·맞을 때까지를 지금 설정으로 (이미 끝낸 학생은 완료 그대로)."""
     from sqlalchemy.orm.attributes import flag_modified
     from ..models import Homework
     st = p.settings or {}
@@ -139,6 +148,13 @@ def _apply_issued(db, p: HomeworkPlan) -> int:
     hids = [int(v["hid"]) for v in (p.made or {}).values() if isinstance(v, dict) and v.get("hid")]
     for h in db.execute(select(Homework).where(Homework.id.in_(hids or [0]))).scalars():
         tasks = [dict(x) for x in (h.tasks or [])]
+        opts = dict(h.options or {})
+        if st.get("students"):
+            opts["students"] = list(st["students"])
+        else:
+            opts.pop("students", None)
+        h.options = opts
+        flag_modified(h, "options")
         for x in tasks:
             if x.get("kind") == "vocab":
                 x.update(mode=st.get("mode", "mc_en"), retry=bool(st.get("retry")),

@@ -92,7 +92,8 @@ def make_round(db, plan, wl, x: dict, due: str):
     label = " + ".join(f"{x['new']}" if u == x["new"] else f"{u} 복습" for u in srcs)
     t["title"] = f"단어 · {wl.title} ({label})"
     h = Homework(academy_id=plan.academy_id, teacher_id=plan.teacher_id, title=f"{plan.title} {x['r'] + 1}회 · {label}"[:120],
-                 due=due, tasks=[t], options={"reveal": True, "plan_id": plan.id, "round": x["r"] + 1})
+                 due=due, tasks=[t], options={"reveal": True, "plan_id": plan.id, "round": x["r"] + 1,
+                          **({"students": list(st["students"])} if st.get("students") else {})})
     db.add(h)
     db.flush()
     from ..models import ClassGroup

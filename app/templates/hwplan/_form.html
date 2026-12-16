@@ -9,7 +9,9 @@
 </div>
 <div class="field"><label>받을 반</label>
   <div class="actions">{% for c in classes %}<label style="font-weight:400;margin:0 12px 4px 0"><input type="checkbox" name="class_id" value="{{ c.id }}" {% if c.id in form.class_ids %}checked{% endif %}> {{ c.name }}</label>{% endfor %}
-  {% if not classes %}<span class="muted small">반이 없어요. 학생 명단에서 반을 먼저 만들어 주세요.</span>{% endif %}</div></div>
+  {% if not classes %}<span class="muted small">반이 없어요. 학생 명단에서 반을 먼저 만들어 주세요.</span>{% endif %}</div>
+  {% if classes %}{% set picked = (form.settings or {}).get('students') or [] %}{% include "homework/_pick_students.html" %}
+  <p class="small muted" style="margin:4px 0 0">일부 학생만 고르면 그 학생들만 숙제를 받아요. 나중에 반에 새로 들어온 학생은 여기서 체크해 줘야 받아요.</p>{% endif %}</div>
 <div class="row">
   <div class="field"><label>숙제 내는 요일</label>
     <div class="actions">{% for d in weekdays %}<label class="wd"><input type="checkbox" name="weekday" value="{{ loop.index0 }}" {% if loop.index0 in form.weekdays %}checked{% endif %}><span>{{ d }}</span></label>{% endfor %}</div></div>
@@ -35,7 +37,7 @@
 <label class="small" style="display:block;margin:4px 0 0"><input type="checkbox" name="retry" value="1" id="retry" {% if form.settings.retry %}checked{% endif %}>
   <b>틀린 단어는 맞을 때까지 다시 시험</b> <span class="muted">— 테스트 뒤 틀린 단어만 다시 나와요. 다 맞히면 숙제 완료 (통과 점수 대신)</span></label>
 <p class="small muted" style="margin:4px 0 0">'예문 빈칸' 방식은 단어장 예문에서 그 단어를 비워 문제를 내요. 예문이 없는 단어는 저장할 때 AI가 예문을 채우고, 채우기 전까지는 뜻 고르기로 나가요.</p>
-{% if locked %}<label class="small" style="display:block;margin:6px 0 0"><input type="checkbox" name="apply_issued" value="1"> 이미 낸 숙제에도 새 테스트 방식 적용 <span class="muted">— 이미 다 한 학생은 그대로 완료</span></label>{% endif %}
+{% if locked %}<label class="small" style="display:block;margin:6px 0 0"><input type="checkbox" name="apply_issued" value="1"> 이미 낸 숙제에도 새 설정(받는 학생·테스트 방식) 적용 <span class="muted">— 이미 다 한 학생은 그대로 완료</span></label>{% endif %}
 <script>document.getElementById("retry").addEventListener("change", (e) => { document.getElementById("pass-field").hidden = e.target.checked; });</script>
 <div class="panel" style="background:#f7f8fc;margin:6px 0 0"><b class="small">미리 보기</b><div id="preview" class="small" style="margin-top:6px;line-height:1.8"></div></div>
 <style>
