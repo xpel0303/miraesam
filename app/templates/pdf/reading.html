@@ -169,7 +169,15 @@ tr { break-inside: avoid; }
 <h2>④+ 글 흐름·논리 단서</h2>
 <p>주제문 번호: {% if key %}<span class="a">{{ spec.NUM[d.topic.n - 1] if d.topic.n else "" }} — {{ d.topic.ko }}</span>{% else %}______{% endif %}
  &nbsp; 전개 방식: {% if key %}<span class="a">{{ d.develop }}</span>{% else %}통념→반박 / 문제→해결 / 주장→근거 / 비교·대조{% endif %}</p>
-{% if d.clues %}<table><tr><th style="width:15%">단서 종류</th><th style="width:33%">표현 (문장)</th><th>몇 번 문장과 이어지나</th></tr>
+{% if d.clues and d.clues[0].to %}
+<p class="note" style="margin:4pt 0 2pt">단서 표현이 <b>몇 번 문장</b>과 이어지는지 쓰고, 지시어·대명사·a→the는 <b>가리키는 말</b>을 그 문장에서 찾아 쓰세요. 연결어는 <b>관계</b>에 ○ 하세요.</p>
+<table><tr><th style="width:12%">단서 종류</th><th style="width:28%">단서 표현 (문장)</th><th style="width:15%">이어지는 문장</th><th>가리키는 말 / 관계</th></tr>
+{% for c in d.clues %}<tr><td>{{ c.kind }}</td><td><b>{{ c.expr }}</b> ({{ spec.NUM[c.n - 1] }})</td>
+  <td style="text-align:center">{% if key %}<span class="a">{{ spec.NUM[c.to - 1] }}</span>{% else %}(&nbsp;&nbsp;&nbsp;&nbsp;)번{% endif %}</td>
+  <td>{% if c.kind == '연결어' %}{% for r in spec.CLUE_ROLES %}{% if key and r == c.role %}<span class="a">[{{ r }}]</span>{% else %}{{ r }}{% endif %}{% if not loop.last %} / {% endif %}{% endfor %}
+      {% elif key %}<span class="a">{{ c.target }}</span>{% else %}&nbsp;{% endif %}
+      {% if key and c.link %}<div class="note">{{ c.link }}</div>{% endif %}</td></tr>{% endfor %}</table>
+{% elif d.clues %}<table><tr><th style="width:15%">단서 종류</th><th style="width:33%">표현 (문장)</th><th>몇 번 문장과 이어지나</th></tr>
 {% for c in d.clues %}<tr><td>{{ c.kind }}</td><td>{{ c.expr }} ({{ spec.NUM[c.n - 1] }})</td>{{ blank(c.link) }}</tr>{% endfor %}</table>{% endif %}
 {% if d.map %}<h2>지문 도식화</h2>
 {{ diagram(d.map, "글의 논리 흐름을 도식으로 정리해요. 첫 상자만 주어졌어요. 나머지 빈 상자를 보기에서 골라 흐름에 맞게 채우세요.") }}{% endif %}

@@ -70,7 +70,11 @@ def prompt(level: str, text: str) -> str:
     return head + """고등 논리 독해 워크시트입니다. 다음 JSON 을 채우세요.
 {
  "topic": {"n": 주제문 번호, "ko": "주제 한 줄"}, "develop": "통념→반박|문제→해결|주장→근거|비교·대조",
- "clues": [{"kind": "연결어|지시어|a→the|대명사", "expr": "지문 표현 그대로", "n": 번호, "link": "몇 번 문장의 무엇과 이어지는지 한 줄"}],   // 4~6개
+ "clues": [{"kind": "연결어|지시어|a→the|대명사", "expr": "지문 표현 그대로 (n 번 문장에 있는 것)", "n": 번호,
+            "to": 이 단서가 이어 주는 앞(또는 뒤) 문장 번호 — n 과 달라야 함,
+            "target": "지시어·대명사·a→the 면: to 번 문장 속에서 가리키는 말 (지문 그대로, 1~6단어). 연결어면 빈 문자열",
+            "role": "연결어면 역접|인과|예시|첨가|결론|대조 중 하나, 아니면 빈 문자열",
+            "link": "왜 이어지는지 한 줄 (정답지 설명, 우리말)"}],   // 4~6개. 답이 하나로 딱 떨어지는 것만 (가리키는 말이 분명하고, 순서·삽입 문제에서 실제로 단서가 되는 것). 연결어 1~2개 + 지시어·대명사·a→the 2~4개
  "summary_q": {"text": "지문 요약문 (A)와 (B) 두 빈칸 포함, 영어", "a": "(A) 정답 단어", "b": "(B) 정답 단어", "basis": [근거 문장 번호]},
  "para": [{"src": "지문 표현 그대로 (번호)", "dst": "위 요약문(빈칸에 정답을 넣은 문장) 안에 글자 그대로 있는 표현"}],   // 3~5개. 지문 표현이 요약문에서 어떤 말로 바뀌었는지 짝짓기 — dst 는 반드시 요약문에 실제로 있는 낱말·어구(빈칸 정답 포함). 요약문에 없는 새 표현을 지어내지 말 것
  "summary": ["영어 한 문장 요약 모범 1 (15~25단어, 지문 어구 4단어 이상 그대로 쓰지 않기)", "모범 2"],
@@ -91,6 +95,9 @@ def _norm(t: str) -> str:
 
 def _in(part: str, sent: str) -> bool:
     return bool(part) and _norm(part) in _norm(sent)
+
+
+CLUE_ROLES = ("역접", "인과", "예시", "첨가", "결론", "대조")
 
 
 def _choice_ok(q, answer) -> bool:
@@ -220,8 +227,26 @@ def clean(level: str, raw, text: str) -> dict:
     t = raw.get("topic") or {}
     out["topic"] = {"n": _num(t.get("n"), n), "ko": _s(t.get("ko"), 120)}
     out["develop"] = _s(raw.get("develop"), 20)
-    out["clues"] = [{"kind": _s(c.get("kind"), 10), "expr": _s(c.get("expr"), 60), "n": _num(c.get("n"), n), "link": _s(c.get("link"), 140)}
-                    for c in raw.get("clues") or [] if _num(c.get("n"), n) and _in(c.get("expr"), sents[_num(c.get("n"), n) - 1])][:6]
+    clues = []
+    for c in raw.get("clues") or []:
+        k = _num(c.get("n"), n)
+        if not k or not _in(c.get("expr"), sents[k - 1]):
+            continue
+        kind = _s(c.get("kind"), 10)
+        to = _num(c.get("to"), n)
+        role = _s(c.get("role"), 6) if _s(c.get("role"), 6) in CLUE_ROLES else ""
+        target = _s(c.get("target"), 60)
+        if not to or to == k:
+            continue  # 어디와 이어지는지 분명하지 않으면 버림
+        if kind == "연결어":
+            if not role:
+                continue
+            target = ""
+        elif not (target and _in(target, sents[to - 1])):
+            continue  # 가리키는 말이 그 문장에 없으면 버림
+        clues.append({"kind": kind, "expr": _s(c.get("expr"), 60), "n": k, "to": to, "target": target, "role": role,
+                      "link": _s(c.get("link"), 140)})
+    out["clues"] = clues[:6]
     sq = raw.get("summary_q") or {}
     out["summary_q"] = {"text": _s(sq.get("text"), 300), "a": _s(sq.get("a"), 30), "b": _s(sq.get("b"), 30),
                         "basis": [x for x in (_num(b, n) for b in (sq.get("basis") or [])) if x]} if sq.get("text") else None
