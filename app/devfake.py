@@ -529,8 +529,9 @@ def _reading(prompt: str) -> dict:
     return {"topic": {"n": ns[0], "ko": "[가짜] 주제"}, "develop": "통념→반박",
             "clues": [{"kind": "연결어", "expr": words(ns[1])[0], "n": ns[1], "to": ns[0], "target": "", "role": "역접", "link": "[가짜] 앞 문장과 반대"}]
                      + [{"kind": "지시어", "expr": words(n)[0], "n": n, "to": n - 1, "target": " ".join(words(n - 1)[:2]), "role": "", "link": "[가짜] 앞 문장을 가리킴"} for n in ns[2:5]],
-            "summary_q": {"text": "[fake] People are more (A) ____ when they have (B) ____ options.", "a": "satisfied", "b": "fewer", "basis": ns[-2:]},
-            "para": [{"src": "[가짜] 지문 표현", "dst": "more satisfied"}, {"src": "[가짜] 지문 표현 2", "dst": "fewer options"}],
+            "summary_q": {"text": "[fake] Facing endless choices in stores, shoppers feel more (A) ____ when they have (B) ____ options to compare.", "a": "satisfied", "b": "fewer", "basis": ns[-2:]},
+            "para": [{"src": "[가짜] too many products on shelves (2)", "dst": "endless choices in stores"}, {"src": "[가짜] people who buy things (3)", "dst": "shoppers"}],
+            "para_decoy": "options to compare",
             "summary": ["[fake] One-sentence summary model answer number one goes here for testing."],
             "rewrite": [{"n": ns[-1], "target": " ".join(words(ns[-1])[:3]), "ask": "[가짜] 밑줄 친 부분을 바꿔 쓰시오.", "conds": ["[가짜] 조건 1", "[가짜] 조건 2"],
                          "answer": "[fake] rewritten sentence.", "points": "[가짜] 어순"}],

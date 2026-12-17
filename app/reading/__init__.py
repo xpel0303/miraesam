@@ -76,7 +76,8 @@ def prompt(level: str, text: str) -> str:
             "role": "연결어면 역접|인과|예시|첨가|결론|대조 중 하나, 아니면 빈 문자열",
             "link": "왜 이어지는지 한 줄 (정답지 설명, 우리말)"}],   // 4~6개. 답이 하나로 딱 떨어지는 것만 (가리키는 말이 분명하고, 순서·삽입 문제에서 실제로 단서가 되는 것). 연결어 1~2개 + 지시어·대명사·a→the 2~4개
  "summary_q": {"text": "지문 요약문 (A)와 (B) 두 빈칸 포함, 영어", "a": "(A) 정답 단어", "b": "(B) 정답 단어", "basis": [근거 문장 번호]},
- "para": [{"src": "지문 표현 그대로 (번호)", "dst": "위 요약문(빈칸에 정답을 넣은 문장) 안에 글자 그대로 있는 표현"}],   // 3~5개. 지문 표현이 요약문에서 어떤 말로 바뀌었는지 짝짓기 — dst 는 반드시 요약문에 실제로 있는 낱말·어구(빈칸 정답 포함). 요약문에 없는 새 표현을 지어내지 말 것
+ "para": [{"src": "지문 표현 그대로 (번호)", "dst": "요약문에 글자 그대로 있는 표현 — 단, (A)(B) 빈칸 정답은 빼고"}],
+ "para_decoy": "요약문(빈칸 아닌 부분)에 있는 다른 어구 1개 — 위 para 의 어떤 지문 표현과도 짝이 아닌 것 (보기 함정용)",   // para 는 3~5개. 지문 표현이 요약문에서 어떤 말로 바뀌었는지 짝짓기 — dst 는 빈칸이 아닌 요약문 부분에 실제로 있는 어구, 지문 표현과 낱말이 달라야(진짜 바꿔 쓴 말). 새 표현을 지어내지 말 것
  "summary": ["영어 한 문장 요약 모범 1 (15~25단어, 지문 어구 4단어 이상 그대로 쓰지 않기)", "모범 2"],
  "map": {"nodes": [{"tag": "통념|주장|문제|원인|근거|예시|반론|결과|해결|대조|결론", "text": "그 단계 핵심을 짧은 우리말로 (18자 안팎)", "key": "핵심 개념 영어 (지문 그대로)", "n": 문장번호}],
          "links": ["화살표 이름: 반박|근거|예시|그래서|대조|해결|부연 — 상자 수보다 1개 적게"]},   // 지문 도식화(논리 흐름), 상자 5~7개, 글 순서대로
@@ -119,10 +120,40 @@ def summary_filled(sq: dict | None) -> str:
     return re.sub(r"\(B\)\s*_*", f" {sq.get('b', '')} ", s)
 
 
+def _words(s) -> set[str]:
+    return {w for w in re.findall(r"[a-z]+", str(s or "").lower()) if len(w) > 2}
+
+
 def good_para(sq: dict | None, para: list[dict]) -> list[dict]:
-    """패러프레이즈 짝 중 '바꿔 쓴 표현'이 요약문(정답 넣은 것)에 실제로 있는 것만."""
-    full = summary_filled(sq)
-    return [p for p in para or [] if full and _in(p.get("dst"), full)]
+    """패러프레이즈 짝 고르기 (원장님 12/16·17):
+    - '바꿔 쓴 표현'이 학생이 보는 요약문(빈칸은 빈 채로)에 그대로 있어야 — 빈칸 정답과 겹치면 학생이 못 찾음
+    - 지문 표현과 거의 같은 말이면 바꿔 쓴 게 아니므로 뺌"""
+    if not sq:
+        return []
+    shown = re.sub(r"\([AB]\)\s*_*", " ", sq.get("text") or "")
+    blanks = _words(sq.get("a")) | _words(sq.get("b"))
+    out = []
+    for p in para or []:
+        dst, src = p.get("dst"), re.sub(r"\(\s*\[?\d+\]?\s*\)", "", str(p.get("src") or ""))
+        dw, sw = _words(dst), _words(src)
+        if not dw or not _in(dst, shown) or dw & blanks:
+            continue
+        if len(dw & sw) / len(dw) >= 0.6:
+            continue  # 거의 그대로 옮긴 말
+        out.append(p)
+    return out
+
+
+def para_bank(paras: list[dict], sq: dict | None = None, decoy: str = "") -> list[dict]:
+    """짝짓기 보기: 바꿔 쓴 표현(+ 함정 1개)을 abc순으로 섞고 ⓐⓑⓒ… 붙임 → 학생은 기호만 씀."""
+    marks = "ⓐⓑⓒⓓⓔⓕⓖ"
+    items = [(str(p.get("dst") or ""), i) for i, p in enumerate(paras)]
+    shown = re.sub(r"\([AB]\)\s*_*", " ", (sq or {}).get("text") or "")
+    if decoy and _in(decoy, shown) and all(_norm(decoy) != _norm(d) for d, _ in items) \
+            and not (_words(decoy) & (_words((sq or {}).get("a")) | _words((sq or {}).get("b")))):
+        items.append((decoy, -1))
+    items.sort(key=lambda x: x[0].lower())
+    return [{"mark": marks[j], "dst": d, "row": i} for j, (d, i) in enumerate(items[:len(marks)])]
 
 
 def _num(x, n: int) -> int | None:
@@ -250,6 +281,7 @@ def clean(level: str, raw, text: str) -> dict:
     sq = raw.get("summary_q") or {}
     out["summary_q"] = {"text": _s(sq.get("text"), 300), "a": _s(sq.get("a"), 30), "b": _s(sq.get("b"), 30),
                         "basis": [x for x in (_num(b, n) for b in (sq.get("basis") or [])) if x]} if sq.get("text") else None
+    out["para_decoy"] = _s(raw.get("para_decoy"), 80)
     out["para"] = good_para(out["summary_q"], [{"src": _s(p.get("src"), 140), "dst": _s(p.get("dst"), 140)} for p in raw.get("para") or [] if p.get("src")])[:5]
     out["summary"] = [_s(x, 300) for x in raw.get("summary") or []][:2]
     out["map"] = clean_map(level, raw, text, n)
