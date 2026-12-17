@@ -168,7 +168,7 @@ def task_leveltest(t) -> dict:
 def task_writing(ws) -> dict:
     """라이팅 구조를 복사해 둠 (원본을 고치거나 지워도 숙제는 그대로)."""
     d = ws.data or {}
-    keep = ("level", "topic", "points", "sides", "vocab", "parts", "connectors", "checklist")
+    keep = ("level", "topic", "points", "sides", "vocab", "parts", "connectors", "checklist", "think_qs", "angles", "counter")
     return {"kind": "writing", "title": f"라이팅 · {d.get('topic', {}).get('q') or ws.title}"[:120], "writing_id": ws.id, "grade": ws.grade,
             "passage": ws.passage, **{k: d.get(k) for k in keep}, "pass": 0}
 

@@ -36,7 +36,7 @@ def writing_page(request: Request, db: Session, s, h, i: int, t: dict, error: st
         "student": s, "academy": db.get(Academy, s.academy_id), "code": s.access_code, "h": h, "i": i, "t": t,
         "es": es, "last": last, "fb": fb, "d": (fb.data if fb else {}), "segs": segs, "waiting": waiting, "can_write": can_write,
         "draft": len(es) + 1, "max_drafts": MAX_DRAFTS, "spec": espec, "sections": ["final", "sw", "markup", "rubric", "check"],
-        "level": wspec.LEVELS.get(t.get("level") or "mid"), "error": error})
+        "level": wspec.LEVELS.get(t.get("level") or "mid"), "error": error, "plan": (last.options or {}).get("plan", "") if last else ""})
 
 
 @router.post("/{code}/hw/{hid}/{i}/writing")
@@ -88,7 +88,8 @@ async def submit(code: str, hid: int, i: int, request: Request, db: Session = De
               student_name=s.name, text=text, student_id=s.id, homework_id=h.id, status="reading" if ids else "making",
               options={"grade": t.get("grade") or "m2", "lang": "ko", "topic": topic, "sections": espec.SECTION_KEYS, "photos": ids,
                        "writing_id": t.get("writing_id"), "task": i, "draft": draft, "released": False,
-                       "guide": wspec.guide_text(t) if t.get("parts") else ""})
+                       "guide": wspec.guide_text(t) if t.get("parts") else "",
+                       "plan": str(f.get("plan") or "").strip()[:1500]})
     db.add(e)
     db.flush()
     job = enqueue(db, academy_id=h.academy_id, teacher_id=h.teacher_id, kind="essay_build", title=f"라이팅 숙제 첨삭 · {s.name}", payload={"essay_id": e.id})

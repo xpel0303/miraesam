@@ -20,7 +20,13 @@
 <details class="student-card" {% if not fb %}open{% endif %}><summary><b>STEP 1 · 지문 읽기</b></summary>
   <div class="ps">{% for p in t.passage.split("\n\n") %}<p>{{ p }}</p>{% endfor %}</div></details>
 
-<details class="student-card" {% if not fb %}open{% endif %}><summary><b>STEP 2 · 생각 꺼내기</b> <span class="small muted">입장을 고르고 이유를 골라요</span></summary>
+<details class="student-card" {% if not fb %}open{% endif %}><summary><b>STEP 2 · 생각 꺼내기</b> <span class="small muted">질문에 답하며 내 생각을 키워요</span></summary>
+  {% if t.think_qs %}<p class="small" style="margin:8px 0 2px"><b>① 생각 열기</b> — 정답 없는 질문이에요</p><ul class="small">{% for q in t.think_qs %}<li>{{ q.en }} <span class="muted">{{ q.ko }}</span></li>{% endfor %}</ul>{% endif %}
+  {% if t.angles %}<p class="small" style="margin:6px 0 2px"><b>관점 바꿔 보기</b> {% for a in t.angles %}<span class="tag">{{ a }}</span> {% endfor %}</p>{% endif %}
+  {% if t.counter and t.level != 'elem' %}<p class="small" style="margin:6px 0 2px"><b>반대쪽 생각</b> "{{ t.counter.en }}" <span class="muted">{{ t.counter.ko }}</span> — 나는 뭐라고 답할까?</p>{% endif %}
+  <p class="small" style="margin:8px 0 2px"><b>② 이유 나무 메모</b> (우리말로 써도 돼요 · 선생님도 볼 수 있어요)</p>
+  <textarea name="plan" form="wf" rows="4" placeholder="나의 선택: &#10;이유 1 → 왜? 예를 들면? → 그래서? &#10;이유 2 → ...">{{ plan or "" }}</textarea>
+  <p class="small" style="margin:8px 0 2px"><b>막힐 때만 보는 아이디어</b></p>
   {% if t.points %}<p class="small" style="margin:8px 0 2px"><b>지문에서 가져올 수 있는 내용</b></p><ul class="small">{% for x in t.points %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
   <div class="sides">{% for sd in t.sides %}<div class="side"><b>{{ sd.label }}</b><ul>{% for x in sd.ideas %}<li>{{ x.en }} <span class="muted">{{ x.ko }}</span></li>{% endfor %}</ul></div>{% endfor %}</div>
   {% if t.vocab %}<p class="small" style="margin:8px 0 4px"><b>쓸 만한 단어</b></p><div class="chips">{% for v in t.vocab %}<span>{{ v.en }} <i>{{ v.ko }}</i></span>{% endfor %}</div>{% endif %}

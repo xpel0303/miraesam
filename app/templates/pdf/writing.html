@@ -26,6 +26,14 @@ h2 small { font-family: NSR; font-size: 8.5pt; color: #666; margin-left: 6pt; }
 .qbox { background: #1B2A5C; color: #fff; border-radius: 6pt; padding: 8pt 12pt; margin: 10pt 0 4pt; }
 .qbox .ey { font-size: 7pt; letter-spacing: 1pt; color: #F6B36B; font-weight: 800; }
 .qbox b { font-size: 1.15em; display: block; margin: 1pt 0; } .qbox span { font-size: 0.9em; opacity: .85; }
+.bs { border: 0.8pt solid #c9cde0; border-radius: 5pt; padding: 5pt 9pt; margin: 0 0 6pt; }
+.bh { font-weight: 700; color: #1B2A5C; font-size: .92em; margin-bottom: 2pt; }
+.tq { margin-top: 3pt; } .tq i { color: #666; font-style: normal; font-size: .88em; }
+.ln.sm { height: 7.5mm; } .ul { display: inline-block; min-width: 45%; border-bottom: .7pt solid #aaa; height: 1em; }
+.ang { display: inline-block; border: .7pt solid #9aa0b4; border-radius: 99pt; padding: 0 6pt; margin: 0 3pt 2pt 0; }
+.tree { display: flex; gap: 6pt; } .br { flex: 1; border-left: 2.5pt solid #F28C28; padding-left: 6pt; }
+.bt { font-weight: 700; color: #C25E00; font-size: .9em; } .bt2 { font-size: .82em; color: #555; margin-top: 3pt; }
+.ex { margin-top: 4pt; background: #FFF6EC; padding: 3pt 6pt; border-radius: 4pt; font-size: .88em; color: #C25E00; }
 .pts { margin: 0 0 4pt 16pt; padding: 0; } .pts li { margin: 1pt 0; }
 .pick { display: flex; gap: 10pt; align-items: center; margin: 6pt 0; font-weight: 700; } .pick > span { border: 1pt solid #9aa0b4; border-radius: 99pt; padding: 2pt 12pt; }
 .cb { display: inline-block; width: 9pt; height: 9pt; border: 1.2pt solid #1B2A5C; border-radius: 2pt; margin-right: 4pt; vertical-align: -1pt; }
@@ -58,11 +66,29 @@ h2 small { font-family: NSR; font-size: 8.5pt; color: #666; margin-left: 6pt; }
 
 <div class="qbox keep"><div class="ey">WRITING QUESTION</div><b>{{ d.topic.q }}</b><span>{{ d.topic.ko }}</span></div>
 
-<h2>STEP 2 · 생각 꺼내기<small>내 입장을 고르고 이유를 골라요</small></h2>
+<h2>STEP 2 · 생각 꺼내기<small>질문에 답하며 내 생각을 키워요 (우리말로 써도 돼요)</small></h2>
+{% if d.think_qs %}<div class="keep bs"><div class="bh">① 생각 열기 — 정답 없는 질문이에요. 떠오르는 대로 짧게!</div>
+{% for q in d.think_qs %}<div class="tq">Q{{ loop.index }}. {{ q.en }} <i>{{ q.ko }}</i></div><div class="ln sm"></div>{% endfor %}</div>{% endif %}
+<div class="keep bs"><div class="bh">② 나의 선택</div>
+<div class="pick">{% for sd in d.sides %}<span><span class="cb"></span>{{ sd.label }}</span>{% endfor %}</div>
+<div class="small">얼마나 확신해요? &nbsp; 조금 ① ② ③ ④ ⑤ 아주 &nbsp;&nbsp; 한 줄 이유: <span class="ul"></span></div></div>
+{% set nrs = spec.REASONS.get(d.level, 2) %}
+<div class="keep bs"><div class="bh">③ 이유 나무 — 이유마다 '왜?' '예를 들면?' '그래서?'를 채워요</div>
+{% if d.angles %}<div class="small" style="margin:2pt 0 4pt">관점 바꿔 보기 (이유 옆에 쓴 관점에 ○): {% for a in d.angles %}<span class="ang">{{ a }}</span>{% endfor %}</div>{% endif %}
+<div class="tree">{% for i in range(nrs) %}<div class="br">
+  <div class="bt">이유 {{ i + 1 }}</div><div class="ln sm"></div>
+  <div class="bt2">왜? / 예를 들면? (내 경험·지문·주변 이야기)</div><div class="ln sm"></div><div class="ln sm"></div>
+  <div class="bt2">그래서? (결국 어떻게 되나)</div><div class="ln sm"></div>
+  {% if d.level == 'high' %}<div class="small">근거 종류: <span class="cb"></span>경험 <span class="cb"></span>사실·숫자 <span class="cb"></span>지문 <span class="cb"></span>전문가·뉴스</div>{% endif %}
+</div>{% endfor %}</div>
+<div class="small" style="margin-top:3pt">★ 가장 힘센 이유에 별을 그리세요. 글에서 그 이유를 먼저 써요.</div>
+{% if key and d.plan_ex %}<div class="ex"><b>예시</b> 이유: {{ d.plan_ex.reason }} → 왜·예: {{ d.plan_ex.why }} → 그래서: {{ d.plan_ex.so }}</div>{% endif %}</div>
+{% if d.counter and d.level != 'elem' %}<div class="keep bs"><div class="bh">④ 반대쪽 생각에 답하기</div>
+<div class="tq">"{{ d.counter.en }}" <i>{{ d.counter.ko }}</i></div>
+<div class="small">이 말에 나는 뭐라고 답할까? (인정할 점 + 그래도 내 생각이 맞는 이유)</div><div class="ln sm"></div><div class="ln sm"></div></div>{% endif %}
 {% if d.points %}<div class="keep"><b style="font-size:.9em;color:#1B2A5C">지문에서 가져올 수 있는 내용</b><ul class="pts">{% for x in d.points %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
-<div class="pick">나의 선택: {% for sd in d.sides %}<span><span class="cb"></span>{{ sd.label }}</span>{% endfor %}</div>
-<div class="sides keep">{% for sd in d.sides %}<div class="side"><h4>{{ sd.label }} 아이디어</h4><ul>{% for i in sd.ideas %}<li>{{ i.en }} <i>{{ i.ko }}</i></li>{% endfor %}</ul></div>{% endfor %}</div>
-<div class="keep" style="margin-top:6pt"><b style="font-size:.9em;color:#1B2A5C">내 이유 메모 (우리말로 써도 돼요)</b><div class="ln"></div><div class="ln"></div></div>
+<div class="keep"><b style="font-size:.9em;color:#1B2A5C">{{ '아이디어 보기' if d.level == 'elem' else '막힐 때만 보는 아이디어 뱅크' }}</b>
+<div class="sides">{% for sd in d.sides %}<div class="side"><h4>{{ sd.label }}</h4><ul>{% for i in sd.ideas %}<li>{{ i.en }} <i>{{ i.ko }}</i></li>{% endfor %}</ul></div>{% endfor %}</div></div>
 {% if d.vocab %}<div class="keep" style="margin-top:8pt"><b style="font-size:.9em;color:#1B2A5C">쓸 만한 단어 · 표현</b>
 <table class="vocab">{% for row in d.vocab|batch(2) %}<tr>{% for v in row %}<td class="en">{{ v.en }}</td><td>{{ v.ko }}</td>{% endfor %}</tr>{% endfor %}</table></div>{% endif %}
 

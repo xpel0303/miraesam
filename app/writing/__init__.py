@@ -11,6 +11,9 @@ def level_of(grade: str) -> str:
     return "elem" if grade.startswith("e") else ("mid" if grade.startswith("m") else "high")
 
 
+# 이유 나무 칸 수(학년별)
+REASONS = {"elem": 2, "mid": 2, "high": 3}
+
 LEVELS = {
     "elem": {"name": "초등", "parts": 3, "words": "60~90", "desc": "문장 틀의 빈칸을 채우며 3덩어리(내 생각 → 이유·예 → 마무리)"},
     "mid": {"name": "중등", "parts": 4, "words": "120~160", "desc": "4문단(처음 → 이유 1 → 이유 2 → 끝) + 문장 시작 표현·연결어"},
@@ -45,6 +48,10 @@ def prompt(passage: str, grade: str, title: str = "", topic: str = "") -> str:
  "topic": {{"q": "쓰기 질문 (영어, 한 문장){' — 선생님이 정한 주제를 그대로 살려서' if topic else ''}", "ko": "우리말 질문"}},
  "points": ["지문 핵심 내용 2~3개 (우리말, 한 줄씩) — 글 쓸 때 근거로 쓸 수 있게"],
  "sides": [{{"label": "Yes · 찬성 (또는 선택 A)", "ideas": [{{"en": "짧은 영어 아이디어", "ko": "뜻"}}, ... 3개]}}, {{"label": "No · 반대 (또는 선택 B)", "ideas": [... 3개]}}],
+ "think_qs": [{{"en": "생각을 여는 짧은 질문 (영어, 쉬운 말)", "ko": "우리말"}}, ... 3~4개],   // 정답이 없는 '나'에 대한 질문: 내 경험(Have you ever...?), 내 주변 사람·우리 학교, 상상(What if...?), 반대 입장이라면? — 지문 주제와 바로 이어지게
+ "angles": ["이 주제를 여러 쪽에서 볼 수 있는 관점 4~6개 (우리말 2~5자, 예: 돈·비용, 건강, 시간, 친구 관계, 환경, 안전, 성적, 미래 직업)"],
+ "counter": {{"en": "내 의견과 반대인 사람이 할 법한 한 문장 (영어)", "ko": "우리말"}},
+ "plan_ex": {{"reason": "이유 나무 예시 — 이유 한 줄 (우리말)", "why": "왜 그런지 / 예·경험 (우리말)", "so": "그래서 결국 (우리말)"}},   // 정답지에만 실림
  "vocab": [{{"en": "쓸 만한 단어·표현", "ko": "뜻"}}, ... 8개 (지문에서 4~5개 + 의견 글 표현)],
  "parts": [{{"name": "Introduction", "ko": "처음", "goal": "이 칸에서 할 일 (우리말 한 줄)", "frames": ["문장 틀 ______"], "tip": "쓰기 요령 한 줄", "lines": 4}}],
  "connectors": [{{"en": "First,", "ko": "첫째로"}}, ... 6~8개, 학년 수준],
@@ -92,6 +99,12 @@ def clean(raw, grade: str) -> dict:
             "sides": sides[:2], "vocab": _pairs(d.get("vocab"), 10), "parts": parts[:6],
             "connectors": _pairs(d.get("connectors"), 10),
             "checklist": [x for x in (_s(v, 160) for v in (d.get("checklist") or [])) if x][:6],
+            "think_qs": _pairs(d.get("think_qs"), 4),
+            "angles": [x for x in (_s(v, 12) for v in (d.get("angles") or [])) if x][:6],
+            "counter": ({"en": _s((d.get("counter") or {}).get("en"), 200), "ko": _s((d.get("counter") or {}).get("ko"), 200)}
+                        if isinstance(d.get("counter"), dict) and _s(d["counter"].get("en")) else None),
+            "plan_ex": ({k: _s(d["plan_ex"].get(k), 160) for k in ("reason", "why", "so")}
+                        if isinstance(d.get("plan_ex"), dict) and _s(d["plan_ex"].get("reason")) else None),
             "model": model, "model_ko": _s(d.get("model_ko"), 2500)}
 
 
