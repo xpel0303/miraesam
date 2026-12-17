@@ -152,11 +152,30 @@ def homework_for_parent(db: Session, s: Student, limit: int = 8) -> list[dict]:
                              or_(HomeworkResult.attempts > 0, HomeworkResult.done.is_(True)))
                       .order_by(HomeworkResult.updated_at.desc()).limit(limit)).all()
     out = []
+    seen = set()
     for r, h in rows:
         tasks = h.tasks or []
         t = tasks[r.task] if r.task < len(tasks) else {}
+        seen.add((h.id, r.task))
         out.append({"title": t.get("title") or h.title, "line": hw_result_line(t, r), "done": r.done, "late": r.late,
                     "at": r.updated_at})
+    # 아직 시작 안 한 숙제 (마감이 안 지났거나 1주 안에 지난 것) — 알림 눌러 들어왔을 때 보이게
+    from .homework.spec import for_student
+    from .models import HomeworkClass
+    if s.class_id:
+        cut = (datetime.now(KST).date() - timedelta(days=7)).isoformat()
+        hws = db.execute(select(Homework).join(HomeworkClass, HomeworkClass.homework_id == Homework.id)
+                         .where(HomeworkClass.class_id == s.class_id, Homework.active.is_(True)).order_by(Homework.id.desc()).limit(20)).scalars()
+        todo = []
+        for h in hws:
+            if not for_student(h, s.id) or (h.due and h.due < cut):
+                continue
+            for i, t in enumerate(h.tasks or []):
+                if (h.id, i) not in seen:
+                    due = f" · 마감 {int(h.due[5:7])}/{int(h.due[8:10])}" if h.due and len(h.due) == 10 else ""
+                    todo.append({"title": t.get("title") or h.title, "line": "아직 안 했어요" + due, "done": False, "late": False,
+                                 "at": h.created_at, "todo": True})
+        out = todo[:6] + out
     return out
 
 

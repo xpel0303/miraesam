@@ -139,13 +139,26 @@ def _due_text(due: str) -> str:
     return f" (마감 {int(due[5:7])}/{int(due[8:10])})" if due and len(due) == 10 else ""
 
 
+def _tell_parents(academy_id: int, ids: list[int], title_fn, body: str, kind: str) -> None:
+    """같은 숙제 알림을 학부모 앱에도 (원장님 12/17). 학부모가 알림을 켠 학생만 실제로 감."""
+    from .care import ensure_token
+    if not ids:
+        return
+    with session_scope() as db:
+        studs = list(db.execute(select(Student).where(Student.id.in_(ids))).scalars())
+        msgs = [{"student_id": s.id, "title": title_fn(s.name), "body": body, "url": f"/p/{ensure_token(db, s)}#hw"} for s in studs]
+    deliver(academy_id, msgs, kind)
+
+
 def homework_new(hid: int) -> int:
     with session_scope() as db:
         h = db.get(Homework, hid)
         if h is None:
             return 0
-        ids, title, due = [s.id for s in _hw_students(db, h)], h.title, h.due
-    return notify_students(ids, "📚 새 숙제가 왔어요", f"{title}{_due_text(due)}", lambda st: f"/s/{st.access_code}/hw/{hid}")
+        ids, title, due, aid = [s.id for s in _hw_students(db, h)], h.title, h.due, h.academy_id
+    n = notify_students(ids, "📚 새 숙제가 왔어요", f"{title}{_due_text(due)}", lambda st: f"/s/{st.access_code}/hw/{hid}")
+    _safe(_tell_parents, aid, ids, lambda nm: f"📚 {nm} 새 숙제", f"{title}{_due_text(due)}", "hw_new")
+    return n
 
 
 def homework_remind(hid: int) -> int:
@@ -153,9 +166,12 @@ def homework_remind(hid: int) -> int:
         h = db.get(Homework, hid)
         if h is None:
             return 0
-        ids, title, due = not_done_ids(db, h), h.title, h.due
+        ids, title, due, aid = not_done_ids(db, h), h.title, h.due, h.academy_id
     tail = "내일까지예요!" if due == (datetime.now(KST) + timedelta(days=1)).strftime("%Y-%m-%d") else "아직 안 끝났어요."
-    return notify_students(ids, "⏰ 숙제 잊지 않았죠?", f"{title} — {tail}", lambda st: f"/s/{st.access_code}/hw/{hid}")
+    n = notify_students(ids, "⏰ 숙제 잊지 않았죠?", f"{title} — {tail}", lambda st: f"/s/{st.access_code}/hw/{hid}")
+    ptail = "내일 마감인데 아직 안 끝났어요." if tail.startswith("내일") else "아직 안 끝났어요."
+    _safe(_tell_parents, aid, ids, lambda nm: f"⏰ {nm} 숙제가 남았어요", f"{title} — {ptail}", "hw_remind")
+    return n
 
 
 def _reminder_loop(stop: threading.Event):
