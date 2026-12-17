@@ -155,9 +155,9 @@ def homework_new(hid: int) -> int:
         h = db.get(Homework, hid)
         if h is None:
             return 0
-        ids, title, due, aid = [s.id for s in _hw_students(db, h)], h.title, h.due, h.academy_id
+        ids, title, due = [s.id for s in _hw_students(db, h)], h.title, h.due
     n = notify_students(ids, "📚 새 숙제가 왔어요", f"{title}{_due_text(due)}", lambda st: f"/s/{st.access_code}/hw/{hid}")
-    _safe(_tell_parents, aid, ids, lambda nm: f"📚 {nm} 새 숙제", f"{title}{_due_text(due)}", "hw_new")
+    # 학부모에게는 새 숙제 알림 안 보냄 — 마감 전날 안 한 학생만 (원장님 12/17)
     return n
 
 
