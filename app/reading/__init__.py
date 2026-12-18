@@ -69,7 +69,7 @@ def prompt(level: str, text: str) -> str:
 }"""
     return head + """고등 논리 독해 워크시트입니다. 다음 JSON 을 채우세요.
 {
- "topic": {"n": 주제문 번호, "ko": "주제 한 줄"}, "develop": "통념→반박|문제→해결|주장→근거|비교·대조",
+ "topic": {"n": 주제문 번호, "ko": "주제 한 줄", "tr": "주제문 전체를 자연스러운 우리말로 해석 (정답지용)"}, "develop": "통념→반박|문제→해결|주장→근거|비교·대조",
  "clues": [{"kind": "연결어|지시어|a→the|대명사", "expr": "지문 표현 그대로 (n 번 문장에 있는 것)", "n": 번호,
             "to": 이 단서가 이어 주는 앞(또는 뒤) 문장 번호 — n 과 달라야 함,
             "target": "지시어·대명사·a→the 면: to 번 문장 속에서 가리키는 말 (지문 그대로, 1~6단어). 연결어면 빈 문자열",
@@ -256,7 +256,7 @@ def clean(level: str, raw, text: str) -> dict:
         out["grammar"] = out["grammar"][:2]
         return out
     t = raw.get("topic") or {}
-    out["topic"] = {"n": _num(t.get("n"), n), "ko": _s(t.get("ko"), 120)}
+    out["topic"] = {"n": _num(t.get("n"), n), "ko": _s(t.get("ko"), 120), "tr": _s(t.get("tr"), 300)}
     out["develop"] = _s(raw.get("develop"), 20)
     clues = []
     for c in raw.get("clues") or []:

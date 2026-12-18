@@ -169,6 +169,9 @@ tr { break-inside: avoid; }
 <h2>④+ 글 흐름·논리 단서</h2>
 <p>주제문 번호: {% if key %}<span class="a">{{ spec.NUM[d.topic.n - 1] if d.topic.n else "" }} — {{ d.topic.ko }}</span>{% else %}______{% endif %}
  &nbsp; 전개 방식: {% if key %}<span class="a">{{ d.develop }}</span>{% else %}통념→반박 / 문제→해결 / 주장→근거 / 비교·대조{% endif %}</p>
+<div class="box" style="padding:4pt 8pt"><b>주제문 해석</b> <span class="note">위에서 고른 주제문을 우리말로 옮겨 보세요.</span>
+{% if key %}<div class="a" style="margin-top:2pt">{{ spec.NUM[d.topic.n - 1] if d.topic.n else "" }} {{ d.topic.tr or d.topic.ko }}</div>
+{% else %}<div class="b" style="height:8mm;border-bottom:.7pt solid #aaa"></div><div class="b" style="height:8mm;border-bottom:.7pt solid #aaa"></div>{% endif %}</div>
 {% if d.clues and d.clues[0].to %}
 <p class="note" style="margin:4pt 0 2pt">단서 표현이 <b>몇 번 문장</b>과 이어지는지 쓰고, 지시어·대명사·a→the는 <b>가리키는 말</b>을 그 문장에서 찾아 쓰세요. 연결어는 <b>관계</b>에 ○ 하세요.</p>
 <table><tr><th style="width:12%">단서 종류</th><th style="width:28%">단서 표현 (문장)</th><th style="width:15%">이어지는 문장</th><th>가리키는 말 / 관계</th></tr>

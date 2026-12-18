@@ -526,7 +526,7 @@ def _reading(prompt: str) -> dict:
                              "pick": " ".join(words(ns[0])[:2] + [f"[{words(ns[0])[2]} / xxx]"]), "pick_answer": words(ns[0])[2], "hint": "[가짜] 어디를 볼지 힌트",
                              "qs": [{"q": "People who [live / lives] here are kind.", "answer": "live"},
                                     {"q": "The box of old books [is / are] heavy.", "answer": "is"}]}]}
-    return {"topic": {"n": ns[0], "ko": "[가짜] 주제"}, "develop": "통념→반박",
+    return {"topic": {"n": ns[0], "ko": "[가짜] 주제", "tr": "[가짜] 주제문 우리말 해석"}, "develop": "통념→반박",
             "clues": [{"kind": "연결어", "expr": words(ns[1])[0], "n": ns[1], "to": ns[0], "target": "", "role": "역접", "link": "[가짜] 앞 문장과 반대"}]
                      + [{"kind": "지시어", "expr": words(n)[0], "n": n, "to": n - 1, "target": " ".join(words(n - 1)[:2]), "role": "", "link": "[가짜] 앞 문장을 가리킴"} for n in ns[2:5]],
             "summary_q": {"text": "[fake] Facing endless choices in stores, shoppers feel more (A) ____ when they have (B) ____ options to compare.", "a": "satisfied", "b": "fewer", "basis": ns[-2:]},
