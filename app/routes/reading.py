@@ -127,6 +127,15 @@ def regenerate_all(sid: int, request: Request, teacher: Teacher = Depends(curren
     return _go(f"/reading/{sid}")
 
 
+@router.post("/{sid}/render")
+def rerender(sid: int, request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
+    """AI 다시 안 돌리고 PDF만 다시 (양식이 바뀌었을 때)."""
+    s = _own(db, sid, teacher)
+    if not _busy(db, s):
+        _start(db, s, teacher, "reading_render", f"PDF 다시 · {s.title}")
+    return _go(f"/reading/{sid}")
+
+
 @router.post("/{sid}/retry")
 def retry(sid: int, request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
     s = _own(db, sid, teacher)

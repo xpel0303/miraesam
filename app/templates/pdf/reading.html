@@ -20,8 +20,9 @@ body { margin: 0; }
 .top h1 .k { font-family: NSR; font-weight: 800; font-size: 9pt; background: #E07A1F; color: #fff; border-radius: 4pt; padding: 1pt 7pt; vertical-align: middle; }
 .top .sub { font-size: 8.5pt; color: #555; text-align: right; }
 .wb { margin: 4pt 0 2pt; font-size: 9.5pt; color: #1B2A5C; font-weight: 700; }
-.wb span { display: inline-block; font-weight: 400; color: #222; border: .8pt solid #9aa0b4; border-radius: 99pt; padding: 0 7pt; margin: 2pt 4pt 0 0; }
-.wb span.on { border-color: #C25E00; color: #C25E00; font-weight: 700; }
+.wb span { display: inline-block; font-weight: 400; color: #222; padding: 0 2pt; margin: 2pt 10pt 0 0; }
+.wb span + span:before { content: "/"; color: #aaa; margin: 0 8pt 0 -8pt; }
+.wb span.on { color: #C25E00; font-weight: 700; text-decoration: underline; }
 .who { display: flex; gap: 8pt; margin: 6pt 0 2pt; font-size: 9pt; }
 .who span { border-bottom: 0.8pt solid #999; padding: 2pt 4pt; flex: 1; }
 h2 { font-family: Jua; font-weight: 400; font-size: 13pt; color: #1B2A5C; margin: 12pt 0 4pt; border-left: 4pt solid #E07A1F; padding-left: 7pt; break-after: avoid; }
@@ -50,8 +51,8 @@ tr { break-inside: avoid; }
 .given { font-weight: 700; }
 .ck { table-layout: auto; margin-top: 3pt; } .ck td { min-width: 46pt; } .ck td.e { background: #F4F5FA; font-size: 1.02em; } .ck td.b { height: 11mm; }
 .q2 { margin: 4pt 0 9pt; break-inside: avoid; } .q2 .row { display: flex; align-items: center; gap: 10pt; margin: 3pt 0 0 12pt; } .q2 .w { min-width: 110pt; flex: none; }
-.opt { display: inline-flex; gap: 8pt; margin: 4pt 0 0 12pt; } .opt span { border: 0.8pt solid #9aa0b4; border-radius: 99pt; padding: 1pt 10pt; white-space: nowrap; flex: none; }
-.opt.sm { margin: 0; } .opt span.on { border: 1.6pt solid #E07A1F; color: #C45F0A; font-weight: 800; }
+.opt { display: inline-flex; gap: 8pt; margin: 4pt 0 0 12pt; } .opt span { padding: 1pt 4pt; white-space: nowrap; flex: none; }
+.opt.sm { margin: 0; } .opt span.on { color: #C45F0A; font-weight: 800; text-decoration: underline; }
 .ch { margin: 2pt 0 0 12pt; } .ch.on { color: #C45F0A; font-weight: 800; }
 .bank { display: flex; gap: 6pt; flex-wrap: wrap; } .bank span { background: #EEF0F7; border-radius: 4pt; padding: 1pt 9pt; }
 .ul { display: inline-block; width: 70pt; border-bottom: 0.8pt solid #333; }
