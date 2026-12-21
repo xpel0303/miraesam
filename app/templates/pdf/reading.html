@@ -19,6 +19,9 @@ body { margin: 0; }
 .top h1 { font-family: Jua; font-weight: 400; font-size: 18pt; margin: 0; color: #1B2A5C; flex: 1; }
 .top h1 .k { font-family: NSR; font-weight: 800; font-size: 9pt; background: #E07A1F; color: #fff; border-radius: 4pt; padding: 1pt 7pt; vertical-align: middle; }
 .top .sub { font-size: 8.5pt; color: #555; text-align: right; }
+.wb { margin: 4pt 0 2pt; font-size: 9.5pt; color: #1B2A5C; font-weight: 700; }
+.wb span { display: inline-block; font-weight: 400; color: #222; border: .8pt solid #9aa0b4; border-radius: 99pt; padding: 0 7pt; margin: 2pt 4pt 0 0; }
+.wb span.on { border-color: #C25E00; color: #C25E00; font-weight: 700; }
 .who { display: flex; gap: 8pt; margin: 6pt 0 2pt; font-size: 9pt; }
 .who span { border-bottom: 0.8pt solid #999; padding: 2pt 4pt; flex: 1; }
 h2 { font-family: Jua; font-weight: 400; font-size: 13pt; color: #1B2A5C; margin: 12pt 0 4pt; border-left: 4pt solid #E07A1F; padding-left: 7pt; break-after: avoid; }
@@ -186,6 +189,7 @@ tr { break-inside: avoid; }
 {{ diagram(d.map, "글의 논리 흐름을 도식으로 정리해요. 첫 상자만 주어졌어요. 나머지 빈 상자를 보기에서 골라 흐름에 맞게 채우세요.") }}{% endif %}
 <h2>⑤ 근거 찾기 + 패러프레이즈</h2>
 {% if d.summary_q %}<div class="box">요약문: {{ d.summary_q.text }}
+  {% if d.summary_q.bank %}<div class="wb">Word Bank &nbsp; {% for w in d.summary_q.bank %}<span class="{{ 'on' if key and w|lower in [d.summary_q.a|lower, d.summary_q.b|lower] else '' }}">{{ w }}</span>{% endfor %}</div>{% endif %}
   {% if key %}<br><span class="a">(A) {{ d.summary_q.a }} &nbsp; (B) {{ d.summary_q.b }} — 근거 {% for b in d.summary_q.basis %}{{ spec.NUM[b - 1] }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
   {% else %}<br>(A) ________ (B) ________ &nbsp; 근거 문장 번호: ______{% endif %}</div>{% endif %}
 {% set paras = spec.good_para(d.summary_q, d.para) %}
@@ -196,6 +200,7 @@ tr { break-inside: avoid; }
 <tr><td>{{ p.src }}</td>{% for b in bank if b.row == i %}{% if key %}<td><span class="a">{{ b.mark }} {{ b.dst }}</span></td>{% else %}<td class="b"></td>{% endif %}{% endfor %}</tr>{% endfor %}</table>{% endif %}
 <h2>한 문장 요약 + 서술형 변환</h2>
 <div class="box"><b>영어 한 문장 요약</b> <span class="note">(15~25단어, 지문 어구를 4단어 이상 그대로 쓰지 않기)</span>
+  {% if d.summary_words %}<div class="wb">쓸 수 있는 말 &nbsp; {% for w in d.summary_words %}<span>{{ w }}</span>{% endfor %}</div>{% endif %}
   {% if key %}{% for x in d.summary %}<div class="a">{{ loop.index }}) {{ x }}</div>{% endfor %}{% else %}<div class="ln"></div><div class="ln"></div>{% endif %}</div>
 {% for r in d.rewrite %}<div class="box"><b>서술형 {{ loop.index }}</b>
   {% if r.ask %}{{ r.ask }}<div class="en" style="margin:3pt 0">{{ spec.NUM[r.n - 1] }} {{ spec.underline(r.src, r.target)|safe }}</div>

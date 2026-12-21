@@ -75,10 +75,12 @@ def prompt(level: str, text: str) -> str:
             "target": "지시어·대명사·a→the 면: to 번 문장 속에서 가리키는 말 (지문 그대로, 1~6단어). 연결어면 빈 문자열",
             "role": "연결어면 역접|인과|예시|첨가|결론|대조 중 하나, 아니면 빈 문자열",
             "link": "왜 이어지는지 한 줄 (정답지 설명, 우리말)"}],   // 4~6개. 답이 하나로 딱 떨어지는 것만 (가리키는 말이 분명하고, 순서·삽입 문제에서 실제로 단서가 되는 것). 연결어 1~2개 + 지시어·대명사·a→the 2~4개
- "summary_q": {"text": "지문 요약문 (A)와 (B) 두 빈칸 포함, 영어", "a": "(A) 정답 단어", "b": "(B) 정답 단어", "basis": [근거 문장 번호]},
+ "summary_q": {"text": "지문 요약문 (A)와 (B) 두 빈칸 포함, 영어", "a": "(A) 정답 단어", "b": "(B) 정답 단어", "basis": [근거 문장 번호],
+               "bank": ["워드뱅크 6개: a·b 정답 2개 + 그럴듯한 함정 4개 (품사·형태가 빈칸에 들어갈 수 있는 낱말, 지문 낱말과 반의어·비슷한 말 섞기)"]},
  "para": [{"src": "지문 표현 그대로 (번호)", "dst": "요약문에 글자 그대로 있는 표현 — 단, (A)(B) 빈칸 정답은 빼고"}],
  "para_decoy": "요약문(빈칸 아닌 부분)에 있는 다른 어구 1개 — 위 para 의 어떤 지문 표현과도 짝이 아닌 것 (보기 함정용)",   // para 는 3~5개. 지문 표현이 요약문에서 어떤 말로 바뀌었는지 짝짓기 — dst 는 빈칸이 아닌 요약문 부분에 실제로 있는 어구, 지문 표현과 낱말이 달라야(진짜 바꿔 쓴 말). 새 표현을 지어내지 말 것
  "summary": ["영어 한 문장 요약 모범 1 (15~25단어, 지문 어구 4단어 이상 그대로 쓰지 않기)", "모범 2"],
+ "summary_words": ["한 문장 요약에 쓸 수 있는 바꿔 쓴 핵심 낱말·짧은 어구 6~8개 (지문과 다른 말, 모범 답안에 실제로 쓰인 것 위주)"],
  "map": {"nodes": [{"tag": "통념|주장|문제|원인|근거|예시|반론|결과|해결|대조|결론", "text": "그 단계 핵심을 짧은 우리말로 (18자 안팎)", "key": "핵심 개념 영어 (지문 그대로)", "n": 문장번호}],
          "links": ["화살표 이름: 반박|근거|예시|그래서|대조|해결|부연 — 상자 수보다 1개 적게"]},   // 지문 도식화(논리 흐름), 상자 5~7개, 글 순서대로
  "rewrite": [{"n": 번호, "target": "바꿀 부분 (그 문장에 있는 그대로 — 학생지에 밑줄로 표시됨)",
@@ -99,6 +101,20 @@ def _in(part: str, sent: str) -> bool:
 
 
 CLUE_ROLES = ("역접", "인과", "예시", "첨가", "결론", "대조")
+
+
+def word_bank(sq: dict, raw) -> list[str]:
+    """요약문 (A)(B) 워드뱅크: 정답 2개 + 함정, 같은 말 빼고 abc순 (정답 위치가 안 드러나게)."""
+    a, b = str(sq.get("a") or "").strip(), str(sq.get("b") or "").strip()
+    words = [str(x).strip() for x in (raw or []) if str(x).strip() and len(str(x)) <= 30]
+    seen, out = set(), []
+    for w in [a, b] + words:
+        if w and w.lower() not in seen:
+            seen.add(w.lower())
+            out.append(w)
+    if len(out) < 4:  # 함정이 없으면 워드뱅크가 정답만 알려 주는 셈이라 빼기
+        return []
+    return sorted(out[:8], key=str.lower)
 
 
 def _choice_ok(q, answer) -> bool:
@@ -281,6 +297,9 @@ def clean(level: str, raw, text: str) -> dict:
     sq = raw.get("summary_q") or {}
     out["summary_q"] = {"text": _s(sq.get("text"), 300), "a": _s(sq.get("a"), 30), "b": _s(sq.get("b"), 30),
                         "basis": [x for x in (_num(b, n) for b in (sq.get("basis") or [])) if x]} if sq.get("text") else None
+    if out["summary_q"]:
+        out["summary_q"]["bank"] = word_bank(out["summary_q"], sq.get("bank"))
+    out["summary_words"] = list(dict.fromkeys(x for x in (_s(v, 40) for v in (raw.get("summary_words") or [])) if x))[:8]
     out["para_decoy"] = _s(raw.get("para_decoy"), 80)
     out["para"] = good_para(out["summary_q"], [{"src": _s(p.get("src"), 140), "dst": _s(p.get("dst"), 140)} for p in raw.get("para") or [] if p.get("src")])[:5]
     out["summary"] = [_s(x, 300) for x in raw.get("summary") or []][:2]
