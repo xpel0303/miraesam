@@ -3,7 +3,7 @@
 {% block main %}
 <p class="small"><a href="/reading">구조 독해 워크시트</a></p>
 <h1>{{ s.title }}</h1>
-<p class="lead">{{ lv.name }} ({{ lv.who }}) · 지문 {{ s.passages|length }}개 · {{ s.teacher.name if s.teacher else "" }} · {{ s.created_at|kst("%Y-%m-%d") }}</p>
+<p class="lead">{{ lv.name }} · 지문 {{ s.passages|length }}개 · {{ s.teacher.name if s.teacher else "" }} · {{ s.created_at|kst("%Y-%m-%d") }}</p>
 {% if busy %}<div class="job" data-job-id="{{ job.id }}" data-reload></div>
 {% elif job and job.status == "failed" %}<div class="flash error" role="alert">{{ job.error }}</div>{% endif %}
 <section class="panel">

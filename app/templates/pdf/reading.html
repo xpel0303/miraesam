@@ -85,7 +85,7 @@ tr { break-inside: avoid; }
 {% endfor %}</div></div>{% endmacro %}
 {% for it in items %}{% set d = it.d %}{% set S = d.sentences %}
 <section class="sheet">
-<div class="top">{{ logo() }}<h1>{{ lv.title }}{% if key %} <span class="k">정답지</span>{% endif %}</h1><span class="sub">{{ s.title }}<br>{{ it.title }} · {{ lv.who }}</span></div>
+<div class="top">{{ logo() }}<h1>{{ lv.title }}{% if key %} <span class="k">정답지</span>{% endif %}</h1><span class="sub">{{ s.title }}<br>{{ it.title }}</span></div>
 {% if not key %}<div class="who"><span>이름 :</span><span>날짜 :</span></div>{% endif %}
 
 {% if level == "elem" %}
