@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}새 맞춤 대비 플랜 · {{ APP_NAME }}{% endblock %}
+{% block main %}
+<p class="small"><a href="/coach">맞춤 대비 플랜</a></p>
+<h1>새 맞춤 대비 플랜</h1>
+<p class="lead">① 채점된 시험지 사진 → ② 학생·기간 → ③ (선택) 다음 시험 범위 지문. 지문을 넣으면 약한 유형 위주로 맞춤 변형문제까지 바로 만들어요.</p>
+{% if errors %}<div class="flash error" role="alert">{% for x in errors %}{{ x }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+<form method="post" action="/coach" enctype="multipart/form-data">
+  <section class="panel">
+    <h2><span class="step">1</span> 채점된 시험지</h2>
+    <div class="field"><label for="photos">사진 또는 PDF <span class="hint">빨간 펜 채점이 보이게 컬러로 · {{ spec.MAX_PHOTOS }}쪽까지</span></label>
+      <input type="file" id="photos" name="photos" accept="image/*,.pdf,application/pdf" multiple required></div>
+    <div id="preview" class="ph-prev"></div>
+    <p class="small muted" style="margin:0">동그라미(○)는 맞음, 빗금·X는 틀림으로 읽어요. AI가 잘못 읽은 건 결과 화면에서 고칠 수 있어요.</p>
+  </section>
+  <section class="panel">
+    <h2><span class="step">2</span> 학생 · 기간</h2>
+    <div class="grid2">
+      <div class="field"><label for="student_id">학생</label><select id="student_id" name="student_id"><option value="">(명단에 없음 — 아래 이름 칸)</option>
+        {% for s in students %}<option value="{{ s.id }}" {% if form.student_id == s.id %}selected{% endif %}>{{ s.name }}{% if s.class_group %} · {{ s.class_group.name }}{% endif %}</option>{% endfor %}</select></div>
+      <div class="field"><label for="student_name">이름 <span class="hint">명단에 없을 때 · 비우면 시험지 이름 칸에서 읽어요</span></label><input type="text" id="student_name" name="student_name" value="{{ form.student_name or '' }}"></div>
+      <div class="field"><label for="weeks">다음 시험까지</label><select id="weeks" name="weeks">{% for w in spec.WEEKS %}<option value="{{ w }}" {% if form.weeks == w %}selected{% endif %}>{{ w }}주</option>{% endfor %}</select></div>
+      <div class="field"><label for="title">제목 <span class="hint">선택</span></label><input type="text" id="title" name="title" value="{{ form.title or '' }}" placeholder="예: 2학기 기말 → 겨울방학 대비"></div>
+    </div>
+    <div class="field"><label for="memo">선생님 메모 <span class="hint">선택 · 플랜에 반영</span></label><textarea id="memo" name="memo" rows="2" placeholder="예: 서술형에서 시간 부족, 주 2회 등원, 다음 시험 범위는 모의고사 3월">{{ form.memo or '' }}</textarea></div>
+  </section>
+  <section class="panel">
+    <h2><span class="step">3</span> 다음 시험 범위 지문 <span class="hint">선택 · 넣으면 맞춤 문제 세트까지 바로</span></h2>
+    <div id="passages">{% for r in form.passages %}
+      <section class="panel passage-card">
+        <div class="panel-head"><h2>지문 <span data-num>{{ loop.index }}</span></h2><button class="linklike small" type="button" data-remove>이 지문 빼기</button></div>
+        <div class="field"><label>제목 <span class="hint">선택</span></label><input type="text" name="p_title" value="{{ r.title or '' }}"></div>
+        <div class="field"><label>영어 지문</label><textarea name="p_text" rows="6">{{ r.text or '' }}</textarea></div>
+      </section>{% endfor %}</div>
+    <p><button class="btn ghost" type="button" id="add-passage">지문 추가</button> <span class="small muted">나중에 결과 화면에서 넣어도 돼요.</span></p>
+  </section>
+  <button class="btn" type="submit">분석 · 플랜 만들기</button> <span class="small muted">1~2분쯤 걸려요.</span>
+</form>
+<script>
+(() => {
+  const box = document.getElementById("passages"), add = document.getElementById("add-passage");
+  const renum = () => { const cs = box.querySelectorAll(".passage-card"); cs.forEach((c, i) => { c.querySelector("[data-num]").textContent = i + 1; c.querySelector("[data-remove]").hidden = cs.length === 1; }); };
+  add.addEventListener("click", () => { const c = box.querySelector(".passage-card").cloneNode(true); c.querySelectorAll("input,textarea").forEach(e => e.value = ""); box.appendChild(c); renum(); });
+  box.addEventListener("click", (e) => { if (e.target.closest("[data-remove]")) { e.target.closest(".passage-card").remove(); renum(); } });
+  renum();
+  const inp = document.getElementById("photos"), pv = document.getElementById("preview");
+  inp.addEventListener("change", () => { pv.innerHTML = ""; [...inp.files].forEach(f => { if (f.type.startsWith("image/")) { const im = document.createElement("img"); im.src = URL.createObjectURL(f); pv.appendChild(im); } else { const s = document.createElement("span"); s.textContent = f.name; pv.appendChild(s); } }); });
+})();
+</script>
+<style>
+.step{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:99px;background:var(--brand);color:#fff;font-size:13px;margin-right:6px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px}
+.ph-prev{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 8px}.ph-prev img{height:110px;border-radius:8px;border:1px solid var(--line)}.ph-prev span{font-size:13px;color:var(--muted)}
+.passage-card{box-shadow:none;border:1px solid var(--line)}
+</style>
+{% endblock %}

@@ -11,7 +11,7 @@ from . import handlers  # noqa: F401  (작업 처리기 등록)
 from .config import BASE_DIR, SECRET_KEY
 from .db import init_db
 from .jobs import start_workers, stop_workers
-from .routes import writing, analysis, bank, auth, briefing, care, care_more, comprehension, essay, exam, final, flow, grammar, home, homework, hwplan, leveltest, library, mock, ocr, paraphrase, parent, pwa, reading, reports, roster, sentence, settings, student, student_writing, summary, textbook, trend, variant, vocab
+from .routes import coach, writing, analysis, bank, auth, briefing, care, care_more, comprehension, essay, exam, final, flow, grammar, home, homework, hwplan, leveltest, library, mock, ocr, paraphrase, parent, pwa, reading, reports, roster, sentence, settings, student, student_writing, summary, textbook, trend, variant, vocab
 from .web import LoginRequired, NoPermission, render
 
 
@@ -53,7 +53,7 @@ async def student_code_guard(request, call_next):
     return resp
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
-for r in (auth, home, settings, roster, student, student_writing, briefing, care, care_more, parent, comprehension, analysis, summary, flow, textbook, vocab, grammar, variant, sentence, paraphrase, reports, hwplan, homework, exam, trend, mock, final, reading, essay, writing, leveltest, library, bank, ocr, pwa):
+for r in (auth, home, settings, roster, student, student_writing, briefing, care, care_more, parent, comprehension, analysis, summary, flow, textbook, vocab, grammar, variant, sentence, paraphrase, reports, hwplan, homework, exam, trend, mock, final, reading, essay, writing, coach, leveltest, library, bank, ocr, pwa):
     app.include_router(r.router)
 
 

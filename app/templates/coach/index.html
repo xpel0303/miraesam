@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}맞춤 대비 플랜 · {{ APP_NAME }}{% endblock %}
+{% block main %}
+<div class="panel-head" style="margin-bottom:4px"><h1>맞춤 대비 플랜</h1><a class="btn" href="/coach/new">새 플랜 만들기</a></div>
+<p class="lead">아이가 푼 <b>채점된 시험지 사진</b>을 올리면, AI가 문항마다 유형과 맞음·틀림을 읽고 → 약한 유형과 원인 분석 → 주차별 대비 플랜 → 맞춤 문제 구성까지 짜 줘요. 학부모님께 드릴 한 장 리포트도 같이 나와요.</p>
+{% if rows %}
+<div class="table-wrap"><table class="list">
+  <thead><tr><th>제목</th><th>학생</th><th>점수</th><th>만든 사람</th><th>만든 날</th><th></th></tr></thead>
+  <tbody>{% for c in rows %}{% set st = (c.data or {}).get('stats') or {} %}
+    <tr><td class="wrap"><a href="/coach/{{ c.id }}"><b>{{ c.title }}</b></a>
+        {% if c.status in ("waiting", "reading", "making") %} <span class="tag">만드는 중</span>{% elif c.status == "failed" %} <span class="tag" style="color:var(--err)">실패</span>{% endif %}</td>
+      <td>{{ c.student_name }}</td>
+      <td class="small">{% if st.score is not none and st.total %}{{ st.score }} / {{ st.total }}{% elif st.n %}틀림 {{ st.wrong }} / {{ st.n }}{% endif %}</td>
+      <td>{{ c.teacher.name if c.teacher else "" }}</td><td class="muted small">{{ c.created_at|kst("%Y-%m-%d") }}</td>
+      <td class="small">{% if c.file_id %}<a href="/files/{{ c.file_id }}" target="_blank" rel="noopener">PDF</a>{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="panel empty"><p>아직 만든 플랜이 없어요.</p><a class="btn" href="/coach/new">첫 플랜 만들기</a></div>
+{% endif %}
+{% endblock %}

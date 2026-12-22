@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>{{ doc_title }}</title>
+<style>@page { size: A4; margin: 14mm 15mm 13mm;
+  @bottom-left { content: "{{ academy.name if academy else '미래샘 영어연구소' }}"; font-family: NSR; font-weight: 700; font-size: 8pt; color: #1B2A5C; } }
+</style>
+{% include "pdf/_coach_style.html" %}
+<style>html { font-size: 10.5pt; } .wkc { flex: 1 1 30%; } .msg { border: 1pt solid #1B2A5C; border-radius: 8pt; padding: 8pt 12pt; line-height: 1.7; }</style></head><body>
+{% macro logo() %}{% if academy and academy.logo %}<img src="{{ academy.logo }}" alt="">{% else %}<img src="static/logo-word.png" alt="미래샘 영어연구소">{% endif %}{% endmacro %}
+<div class="top">{{ logo() }}<div class="t"><div class="ey">LEARNING REPORT</div><h1>{{ c.student_name or "" }} 학습 리포트</h1></div>
+  <span class="sub">{{ c.title }}<br>{{ c.created_at.strftime("%Y. %m. %d") if c.created_at else "" }}</span></div>
+<div class="kpi">
+  {% if st.score is not none and st.total %}<div><span>점수</span><b>{{ st.score }} / {{ st.total }}</b></div>{% endif %}
+  <div><span>맞은 문항</span><b>{{ st.n - st.wrong }} / {{ st.n }}</b></div>
+  <div><span>집중할 유형</span><b>{{ (p.weak[:2]|map(attribute='type')|join(' · ')) if p.weak else "-" }}</b></div>
+</div>
+<h2>유형별 정답률</h2>
+<table>{% for s in st.types[:8] %}<tr><td style="width:28%"><b>{{ s.type }}</b></td><td><span class="bar" style="width:220pt"><i class="{{ 'low' if (s.rate or 0) < 60 else '' }}" style="width:{{ s.rate or 0 }}%"></i></span> {{ s.rate }}%</td></tr>{% endfor %}</table>
+<h2>이렇게 준비함</h2>
+{% for w in p.weak[:3] %}<div class="wk"><b>{{ w.type }}</b><p>{{ w.fix }}</p></div>{% endfor %}
+<h2>{{ c.options.weeks or 4 }}주 대비 일정</h2>
+<div class="weeks">{% for w in p.weeks %}<div class="wkc"><div class="wh">{{ w.week }}주차</div>{{ w.goal }}</div>{% endfor %}</div>
+{% if p.parent %}<h2>학부모님께</h2><div class="msg">{{ p.parent }}</div>{% endif %}
+</body></html>

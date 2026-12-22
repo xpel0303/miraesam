@@ -1120,3 +1120,28 @@ class HomeworkPlan(Base):
 
     teacher: Mapped["Teacher | None"] = relationship()
     word_list: Mapped["WordList"] = relationship()
+
+
+class CoachPlan(Base):
+    """맞춤 대비 플랜 한 건 (학생 한 명 · 시험 한 회).
+    options: {photos[StoredFile id], weeks, memo, passages[{title,text}], parent_file_id, variant_id}
+    data: {items[{n,type,points,result,student,answer,topic}], stats, plan, score}, status: waiting|reading|making|done|failed"""
+
+    __tablename__ = "coach_plans"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    academy_id: Mapped[int] = mapped_column(ForeignKey("academies.id"), index=True)
+    teacher_id: Mapped[int | None] = mapped_column(ForeignKey("teachers.id"), nullable=True)
+    student_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    student_name: Mapped[str] = mapped_column(String(60), default="")
+    title: Mapped[str] = mapped_column(String(120))
+    options: Mapped[dict] = mapped_column(JSON, default=dict)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(20), default="waiting")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    file_id: Mapped[int | None] = mapped_column(ForeignKey("stored_files.id"), nullable=True)
+    last_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+    teacher: Mapped["Teacher | None"] = relationship()

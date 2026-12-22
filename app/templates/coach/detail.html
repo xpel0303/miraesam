@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ c.title }} · {{ APP_NAME }}{% endblock %}
+{% block main %}
+{% set st = d.stats or {} %}{% set p = d.plan or {} %}
+<p class="small"><a href="/coach">맞춤 대비 플랜</a></p>
+<h1>{{ c.title }}</h1>
+<p class="lead">{% if c.student_name %}{{ c.student_name }} · {% endif %}다음 시험까지 {{ c.options.weeks or 4 }}주 · {{ c.teacher.name if c.teacher else "" }} · {{ c.created_at|kst("%Y-%m-%d") }}</p>
+{% if busy %}<div class="job" data-job-id="{{ job.id }}" data-reload></div>
+  <p class="muted small">{% if c.status == "reading" %}AI가 시험지에서 문항·유형·채점 표시를 읽고 있어요.{% else %}약한 유형을 분석하고 주차별 플랜을 짜고 있어요.{% endif %} 1~2분쯤 걸려요.</p>
+{% elif c.status == "failed" %}<div class="flash error" role="alert">{{ c.error or (job.error if job else "") }}</div>
+  <div class="actions"><form method="post" action="/coach/{{ c.id }}/retry"><button class="btn" type="submit">다시 시도</button></form>
+  <form method="post" action="/coach/{{ c.id }}/reread"><button class="btn ghost" type="submit">시험지 처음부터 다시 읽기</button></form></div>{% endif %}
+
+{% if c.status == "done" and p %}
+<section class="panel">
+  <div class="panel-head"><h2>결과</h2><div class="actions">
+    {% if c.file_id %}<a class="btn" href="/files/{{ c.file_id }}" target="_blank" rel="noopener">분석 · 플랜 PDF</a>{% endif %}
+    {% if c.options.parent_file_id %}<a class="btn ghost" href="/files/{{ c.options.parent_file_id }}" target="_blank" rel="noopener">학부모 한 장 리포트</a>{% endif %}
+    {% if c.options.variant_id %}<a class="btn ghost" href="/variant/{{ c.options.variant_id }}">맞춤 문제 세트</a>{% endif %}</div></div>
+  <p style="margin:0 0 8px"><b>{% if st.score is not none and st.total %}{{ st.score }} / {{ st.total }}점 · {% endif %}{{ st.n }}문항 중 {{ st.wrong }}개 틀림</b>{% if st.unknown %} <span class="small muted">(채점 표시를 못 읽은 문항 {{ st.unknown }}개는 빼고 계산)</span>{% endif %}</p>
+  <p>{{ p.summary }}</p>
+</section>
+
+<section class="panel"><h2>유형별 결과</h2>
+  <div class="table-wrap"><table class="list"><thead><tr><th>유형</th><th>문항</th><th>틀림</th><th>정답률</th><th>잃은 점수</th></tr></thead><tbody>
+  {% for s in st.types %}<tr><td><b>{{ s.type }}</b></td><td>{{ s.n }}</td><td>{{ s.wrong }}</td>
+    <td><div class="rbar"><i style="width:{{ s.rate or 0 }}%;{% if (s.rate or 0) < 60 %}background:#E07A1F{% endif %}"></i></div> {{ s.rate }}%</td><td>{{ s.lost if s.lost else "-" }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="panel"><h2>약한 유형 · 원인 · 처방</h2>
+  {% for w in p.weak %}<div class="wk"><b>{{ w.type }}</b><p><span class="k">원인</span> {{ w.why }}</p><p><span class="k fx">처방</span> {{ w.fix }}</p></div>{% endfor %}
+  {% if p.strong %}<p class="small" style="margin-top:8px"><b>잘한 점</b> · {{ p.strong|join(" · ") }}</p>{% endif %}
+</section>
+
+<section class="panel"><h2>주차별 대비 플랜</h2>
+  <div class="weeks">{% for w in p.weeks %}<div class="wkc"><div class="wh">{{ w.week }}주차</div><b>{{ w.goal }}</b><ul>{% for t in w.tasks %}<li>{{ t }}</li>{% endfor %}</ul></div>{% endfor %}</div>
+</section>
+
+<section class="panel" id="variant"><h2>맞춤 문제 구성</h2>
+  <div class="table-wrap"><table class="list"><thead><tr><th>유형</th><th>문항 수</th><th>이유</th></tr></thead><tbody>
+  {% for m in p.mix %}<tr><td><b>{{ m.type }}</b></td><td>{{ m.count }}</td><td class="small">{{ m.why }}</td></tr>{% endfor %}
+  <tr><td class="small muted">합계</td><td><b>{{ p.mix|sum(attribute='count') }}</b></td><td></td></tr></tbody></table></div>
+  {% if c.options.variant_id %}<p class="small">이 구성으로 만든 <a href="/variant/{{ c.options.variant_id }}">맞춤 문제 세트</a>가 있어요. 다른 지문으로 또 만들려면 아래에 지문을 넣으세요.</p>{% endif %}
+  {% if not busy %}<details {% if not c.options.variant_id %}open{% endif %}><summary><b>이 구성으로 변형문제 만들기</b> <span class="small muted">다음 시험 범위 지문을 넣으면 위 유형·문항 수대로 만들어요</span></summary>
+  <form method="post" action="/coach/{{ c.id }}/variant" style="margin-top:8px">
+    <div id="passages">{% for r in (c.options.passages or [{}]) %}
+      <div class="passage-card"><div class="panel-head"><b>지문 <span data-num>{{ loop.index }}</span></b><button class="linklike small" type="button" data-remove>빼기</button></div>
+        <input type="text" name="p_title" value="{{ r.title or '' }}" placeholder="제목 (선택)" style="margin-bottom:4px"><textarea name="p_text" rows="5">{{ r.text or '' }}</textarea></div>{% endfor %}</div>
+    <p><button class="btn ghost small" type="button" id="add-passage">지문 추가</button> <button class="btn" type="submit">맞춤 문제 만들기</button></p>
+  </form></details>{% endif %}
+</section>
+
+{% if p.parent %}<section class="panel"><h2>학부모님께 (한 장 리포트에 들어가는 글)</h2><p>{{ p.parent }}</p></section>{% endif %}
+{% endif %}
+
+{% if d.get("items") %}
+<section class="panel"><details {% if c.status == "failed" %}open{% endif %}><summary><b>AI가 읽은 문항별 채점</b> <span class="small muted">잘못 읽은 맞음/틀림·유형을 고치고 다시 분석할 수 있어요</span></summary>
+  <form method="post" action="/coach/{{ c.id }}/items" style="margin-top:8px">
+  <div class="table-wrap"><table class="list"><thead><tr><th>번호</th><th>유형</th><th>채점</th><th>학생 답 / 정답</th><th>묻는 것</th></tr></thead><tbody>
+  {% for it in d["items"] %}<tr><td>{{ it.n }}</td>
+    <td><select name="t_{{ it.n }}">{% for t in spec.TYPES %}<option {% if t == it.type %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></td>
+    <td><select name="r_{{ it.n }}">{% for v, lab in [("O", "맞음"), ("X", "틀림"), ("?", "모름")] %}<option value="{{ v }}" {% if v == it.result %}selected{% endif %}>{{ lab }}</option>{% endfor %}</select></td>
+    <td class="small">{{ it.student or "-" }} / {{ it.answer or "-" }}</td><td class="small">{{ it.topic }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if not busy %}<button class="btn" type="submit">이대로 다시 분석</button>{% endif %}</form></details></section>
+{% endif %}
+{% if not busy %}<form method="post" action="/coach/{{ c.id }}/delete" onsubmit="return confirm('지울까요? 올린 시험지 사진도 같이 지워져요.')"><button class="btn danger small" type="submit">지우기</button></form>{% endif %}
+<script>
+(() => {
+  const box = document.getElementById("passages"), add = document.getElementById("add-passage");
+  if (!box || !add) return;
+  const renum = () => { const cs = box.querySelectorAll(".passage-card"); cs.forEach((c, i) => { c.querySelector("[data-num]").textContent = i + 1; c.querySelector("[data-remove]").hidden = cs.length === 1; }); };
+  add.addEventListener("click", () => { const c = box.querySelector(".passage-card").cloneNode(true); c.querySelectorAll("input,textarea").forEach(e => e.value = ""); box.appendChild(c); renum(); });
+  box.addEventListener("click", (e) => { if (e.target.closest("[data-remove]")) { e.target.closest(".passage-card").remove(); renum(); } });
+  renum();
+})();
+</script>
+<style>
+.rbar{display:inline-block;width:90px;height:8px;background:var(--line);border-radius:4px;vertical-align:middle;overflow:hidden}.rbar i{display:block;height:100%;background:var(--brand)}
+.wk{border-left:3px solid #E07A1F;padding:4px 10px;margin:8px 0}.wk p{margin:3px 0}.wk .k{font-size:12px;font-weight:800;color:var(--muted);margin-right:4px}.wk .k.fx{color:var(--brand)}
+.weeks{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.wkc{border:1px solid var(--line);border-radius:10px;padding:10px}.wkc .wh{font-weight:800;color:#E07A1F;font-size:13px}.wkc ul{margin:6px 0 0 18px;padding:0}
+.passage-card{border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px}
+</style>
+{% endblock %}

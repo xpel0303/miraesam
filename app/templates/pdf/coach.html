@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>{{ doc_title }}</title>
+<style>@page { size: A4; margin: 14mm 15mm 13mm;
+  @bottom-left { content: "미래샘 영어연구소 · 맞춤 대비 플랜"; font-family: NSR; font-weight: 700; font-size: 8pt; color: #1B2A5C; }
+  @bottom-right { content: counter(page) " / " counter(pages); font-family: NSR; font-size: 8pt; color: #777; } }</style>
+{% include "pdf/_coach_style.html" %}</head><body>
+{% macro logo() %}{% if academy and academy.logo %}<img src="{{ academy.logo }}" alt="">{% else %}<img src="static/logo-word.png" alt="미래샘 영어연구소">{% endif %}{% endmacro %}
+<div class="top">{{ logo() }}<div class="t"><div class="ey">PERSONAL STUDY PLAN</div><h1>맞춤 대비 플랜</h1></div>
+  <span class="sub">{% if c.student_name and c.student_name not in c.title %}<b>{{ c.student_name }}</b><br>{% endif %}{{ c.title }}<br>{{ c.created_at.strftime("%Y. %m. %d") if c.created_at else "" }}</span></div>
+<div class="kpi">
+  {% if st.score is not none and st.total %}<div><span>점수</span><b>{{ st.score }} / {{ st.total }}</b></div>{% endif %}
+  <div><span>맞은 문항</span><b>{{ st.n - st.wrong }} / {{ st.n }}</b></div>
+  <div><span>가장 약한 유형</span><b>{{ p.weak[0].type if p.weak else "-" }}</b></div>
+  <div><span>대비 기간</span><b>{{ c.options.weeks or 4 }}주</b></div>
+</div>
+<div class="lead">{{ p.summary }}</div>
+
+<h2>유형별 결과</h2>
+<table><tr><th>유형</th><th style="width:12%">문항</th><th style="width:12%">틀림</th><th style="width:30%">정답률</th><th style="width:14%">잃은 점수</th></tr>
+{% for s in st.types %}<tr><td><b>{{ s.type }}</b></td><td>{{ s.n }}</td><td>{{ s.wrong }}</td>
+  <td><span class="bar"><i class="{{ 'low' if (s.rate or 0) < 60 else '' }}" style="width:{{ s.rate or 0 }}%"></i></span>{{ s.rate }}%</td><td>{{ s.lost if s.lost else "-" }}</td></tr>{% endfor %}</table>
+<p class="small" style="margin:4pt 0 0">문항별 채점</p>
+<div class="grid">{% for it in d["items"] %}<span class="{{ 'x' if it.result == 'X' else '' }}">{{ it.n }} {{ '○' if it.result == 'O' else ('✕' if it.result == 'X' else '?') }}</span>{% endfor %}</div>
+
+<h2>약한 유형 · 원인 · 처방</h2>
+{% for w in p.weak %}<div class="wk"><b>{{ loop.index }}. {{ w.type }}</b><p><span class="k">원인</span>{{ w.why }}</p><p><span class="k fx">처방</span>{{ w.fix }}</p></div>{% endfor %}
+{% if p.strong %}<p class="small"><b>잘한 점</b> · {{ p.strong|join(" · ") }}</p>{% endif %}
+
+<h2>주차별 대비 플랜</h2>
+<div class="weeks">{% for w in p.weeks %}<div class="wkc"><div class="wh">{{ w.week }}주차</div><b>{{ w.goal }}</b><ul>{% for t in w.tasks %}<li>{{ t }}</li>{% endfor %}</ul></div>{% endfor %}</div>
+
+<h2>맞춤 문제 구성</h2>
+<table><tr><th style="width:22%">유형</th><th style="width:12%">문항 수</th><th>이유</th></tr>
+{% for m in p.mix %}<tr><td><b>{{ m.type }}</b></td><td>{{ m.count }}</td><td>{{ m.why }}</td></tr>{% endfor %}
+<tr><td class="small">합계</td><td><b>{{ p.mix|sum(attribute='count') }}</b></td><td></td></tr></table>
+{% if d["items"] %}{% set xs = d["items"]|selectattr("result", "equalto", "X")|list %}{% if xs %}
+<h2>틀린 문항 돌아보기</h2>
+<table><tr><th style="width:9%">번호</th><th style="width:16%">유형</th><th>묻는 것</th><th style="width:20%">학생 답 / 정답</th></tr>
+{% for it in xs %}<tr><td>{{ it.n }}</td><td>{{ it.type }}</td><td>{{ it.topic }}</td><td>{{ it.student or "-" }} / {{ it.answer or "-" }}</td></tr>{% endfor %}</table>{% endif %}{% endif %}
+</body></html>

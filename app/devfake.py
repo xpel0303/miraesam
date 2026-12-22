@@ -112,6 +112,22 @@ def fake_generate(prompt: str, *, system: str | None = None, json_mode: bool = F
         ids = ["u59", "u55"] if any(w in t for w in ("energy", "climate", "carbon", "ecosystem")) else ["u44", "u48"]
         return json.dumps({"topic": "가짜 주제", "links": [{"id": i, "fit": "높음" if k == 0 else "보통", "reason": "지문의 내용이 이 단원 개념과 이어져요 (가짜 답).",
                                                          "terms": ["지속가능성"]} for k, i in enumerate(ids)]}, ensure_ascii=False)
+    if system and "채점된 영어 시험지를 읽는" in system:
+        ty = ["주제", "제목", "빈칸", "빈칸", "순서", "삽입", "어법", "어휘", "요약", "빈칸", "서술형(영작)", "서술형(어법)"]
+        return {"title": "[가짜] 2학기 기말 영어", "student_name": "", "score": None,
+                "items": [{"n": i + 1, "type": t, "points": 8 if t.startswith("서술형") else 7, "result": "X" if t in ("빈칸", "순서", "서술형(어법)") and i % 2 == 0 else "O",
+                           "student": "3", "answer": "4", "topic": f"[가짜] {t} 문항"} for i, t in enumerate(ty)]}
+    if system and "맞춤 대비 코치" in system:
+        import re as _re
+        weeks = int((_re.search(r"weeks 는 (\d+)개", prompt) or [0, 4])[1])
+        return {"summary": "[가짜] 내용 이해는 좋으나 빈칸·순서에서 근거 문장을 놓치는 편임. 서술형 어법은 수 일치에서 감점됨.",
+                "weak": [{"type": "빈칸", "why": "[가짜] 3번·10번 모두 앞 문장 대비 관계를 놓침", "fix": "[가짜] 빈칸 앞뒤 근거 문장 밑줄 긋기 연습"},
+                         {"type": "순서", "why": "[가짜] 지시어 this 를 놓침", "fix": "[가짜] 지시어·연결어 표시 훈련"}],
+                "strong": ["[가짜] 주제·제목은 모두 맞음"],
+                "weeks": [{"week": i + 1, "goal": f"[가짜] {i + 1}주차 목표", "tasks": ["[가짜] 빈칸 변형 10문항", "[가짜] 오답 근거 표시"]} for i in range(weeks)],
+                "mix": [{"type": "빈칸", "count": 8, "why": "[가짜] 가장 약함"}, {"type": "순서", "count": 6, "why": "[가짜] 두 번째로 약함"},
+                        {"type": "서술형(어법)", "count": 4, "why": "[가짜] 서술형 감점"}, {"type": "주제", "count": 2, "why": "[가짜] 유지"}],
+                "parent": "[가짜] 이번 시험에서는 내용 이해가 좋았음. 빈칸·순서 유형을 4주 동안 집중해서 연습할 예정임."}
     if system and "영어 에세이를 한 줄씩 받아쓰는" in system:
         return {"name": "박지민", "title": "Skiing in Dubai", "text": "I imagine skiing in a desert where it has located inside shopping mall. In skiing in the shoppingmall is a smart. Because in Dubai we can't kind snow in Dubai easily.\n\nPeople are almost reach so when they want to go skiing. Then they just buy the flight tickets to Alaska. I still beleive that the dubai people is smart."}
     if system and "라이팅 구조 설계 선생님" in system:

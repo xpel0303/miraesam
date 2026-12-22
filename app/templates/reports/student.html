@@ -40,6 +40,7 @@
     <button class="btn small" type="submit">이 학생 리포트 PDF</button>
     <label class="small" style="font-weight:400;margin:0"><input type="checkbox" name="show_rank" value="1"> 등수 넣기</label>
     <span class="small muted">코멘트를 먼저 저장하고 만드세요.</span>
+    <a class="btn ghost small" href="/coach/new?student={{ st.id }}">📋 채점 시험지로 맞춤 대비 플랜</a>
   </form>
   {% if pdf_job %}<div class="job" data-job-id="{{ pdf_job }}"></div>{% endif %}
 </section>
