@@ -23,7 +23,9 @@ def make_variant_set(cid: int, teacher_id: int | None) -> tuple[int | None, str]
         c = db.get(CoachPlan, cid)
         plan = (c.data or {}).get("plan") or {}
         passages = (c.options or {}).get("passages") or []
-        counts = spec.variant_counts(plan.get("mix") or [])
+        sel = (c.options or {}).get("counts")  # 선생님이 고친 유형별 문항 수
+        mix = [{"type": k, "count": v} for k, v in sel.items()] if sel else (plan.get("mix") or [])
+        counts = spec.variant_counts(mix)
         if not passages:
             return None, "지문이 없어요."
         if not counts:
@@ -106,8 +108,6 @@ def build(ctx: JobContext) -> dict:
     with session_scope() as db:
         c = db.get(CoachPlan, cid)
         imgs = [llm.Image(sf.data, "image/jpeg") for fid in (c.options or {}).get("photos") or [] if (sf := db.get(StoredFile, fid)) is not None]
-        has_passages = bool((c.options or {}).get("passages"))
-        teacher_id = c.teacher_id
     try:
         if not imgs:
             raise llm.LLMError("시험지 사진이 없어요.")
@@ -133,10 +133,7 @@ def build(ctx: JobContext) -> dict:
     except llm.LLMError as err:
         _set(cid, status="failed", error=str(err))
         raise
-    out = render_coach_pdf(ctx, cid)
-    if has_passages:
-        make_variant_set(cid, teacher_id)
-    return out
+    return render_coach_pdf(ctx, cid)
 
 
 @job_handler("coach_plan")

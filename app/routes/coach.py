@@ -12,7 +12,7 @@ from .. import coach as spec
 from ..db import get_db
 from ..jobs import enqueue
 from ..models import CoachPlan, Job, StoredFile, Student, Teacher
-from ..web import current_teacher, flash, render
+from ..web import current_teacher, flash, merge_grammar, render
 
 router = APIRouter(prefix="/coach")
 MAX_BYTES = 40 * 1024 * 1024
@@ -71,8 +71,11 @@ def _photos(files: list[tuple[str, bytes]]) -> list[bytes]:
 
 
 def _passages(f) -> list[dict]:
-    titles, texts = f.getlist("p_title"), f.getlist("p_text")
-    return [{"title": str(titles[i]).strip()[:80] if i < len(titles) else "", "text": " ".join(str(x).split())}
+    """지문 + 목표 어법 (지문별 + 공통 — 변형문제와 같은 방식)."""
+    titles, texts, grams = f.getlist("p_title"), f.getlist("p_text"), f.getlist("p_grammar")
+    common = f.get("common_grammar")
+    return [{"title": str(titles[i]).strip()[:80] if i < len(titles) else "", "text": " ".join(str(x).split()),
+             "grammar": merge_grammar(grams[i] if i < len(grams) else "", common)}
             for i, x in enumerate(texts) if str(x).strip()][:20]
 
 
@@ -131,7 +134,7 @@ async def create(request: Request, teacher: Teacher = Depends(current_teacher), 
             errors.append(f"사진을 읽지 못했어요: {e}")
     if errors:
         form = {"weeks": weeks, "student_id": sid, "student_name": name, "memo": memo, "title": f.get("title", ""),
-                "passages": passages or [{}]}
+                "common_grammar": f.get("common_grammar", ""), "passages": passages or [{}]}
         return render(request, "coach/new.html", _ctx(teacher, form=form, errors=errors, students=_students(db, teacher)), 400)
     ids = []
     for k, data in enumerate(photos, 1):
@@ -141,7 +144,8 @@ async def create(request: Request, teacher: Teacher = Depends(current_teacher), 
         ids.append(sf.id)
     title = str(f.get("title") or "").strip()[:120] or (f"{name} 맞춤 대비" if name else "맞춤 대비 플랜")
     c = CoachPlan(academy_id=teacher.academy_id, teacher_id=teacher.id, student_id=st.id if st else None, student_name=name,
-                  title=title, options={"photos": ids, "weeks": weeks, "memo": memo, "passages": passages}, status="reading")
+                  title=title, options={"photos": ids, "weeks": weeks, "memo": memo, "passages": passages,
+                           "common_grammar": str(f.get("common_grammar") or "")[:200]}, status="reading")
     db.add(c)
     db.commit()
     _start(db, c, teacher, "coach_build", f"맞춤 대비 · {title}")
@@ -181,18 +185,31 @@ async def save_items(cid: int, request: Request, teacher: Teacher = Depends(curr
 
 @router.post("/{cid}/variant")
 async def make_variant(cid: int, request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
-    """맞춤 문제 구성대로 변형문제 세트 만들기 (지문은 이 화면에서 넣거나 처음에 넣은 것)."""
+    """선생님이 넣은 시험 지문·목표 어법 + 고친 유형별 문항 수로 맞춤 변형문제 만들기."""
     c = _own(db, cid, teacher)
     f = await request.form()
-    passages = _passages(f) or (c.options or {}).get("passages") or []
-    if not passages:
-        flash(request, "맞춤 문제를 만들 지문(다음 시험 범위)을 넣어 주세요.", "error")
-        return _go(f"/coach/{cid}#variant")
+    passages = _passages(f)
+    counts = {}
+    for m in ((c.data or {}).get("plan") or {}).get("mix") or []:
+        v = str(f.get(f"cnt_{m['type']}") or "").strip()
+        n = int(v) if v.isdigit() else m["count"]
+        if n > 0:
+            counts[m["type"]] = min(15, n)
     opts = dict(c.options or {})
-    opts["passages"] = passages
+    opts["passages"], opts["common_grammar"], opts["counts"] = passages, str(f.get("common_grammar") or "")[:200], counts
     c.options = opts
     flag_modified(c, "options")
     db.commit()
+    errs = []
+    if not passages:
+        errs.append("시험 범위 지문을 넣어 주세요.")
+    if not counts:
+        errs.append("만들 유형의 문항 수를 하나 이상 적어 주세요.")
+    if any(t in ("어법", "서술형(어법)") for t in counts) and passages and not all(p["grammar"] for p in passages):
+        errs.append("어법 문제가 들어가요. 목표 어법(공통 또는 지문마다)을 적어 주세요.")
+    if errs:
+        flash(request, " ".join(errs), "error")
+        return _go(f"/coach/{cid}#variant")
     from ..handlers.coach import make_variant_set
     vid, err = make_variant_set(c.id, teacher.id)
     if err:

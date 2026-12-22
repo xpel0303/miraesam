@@ -3,7 +3,7 @@
 {% block main %}
 <p class="small"><a href="/coach">맞춤 대비 플랜</a></p>
 <h1>새 맞춤 대비 플랜</h1>
-<p class="lead">① 채점된 시험지 사진 → ② 학생·기간 → ③ (선택) 다음 시험 범위 지문. 지문을 넣으면 약한 유형 위주로 맞춤 변형문제까지 바로 만들어요.</p>
+<p class="lead">① 채점된 시험지 사진 → ② 학생·기간 → ③ (선택) 다음 시험 범위 지문·목표 어법. 분석·플랜이 나오면 결과 화면에서 문제 구성을 확인·수정한 뒤 <b>선생님이 '맞춤 문제 만들기'를 눌러야</b> 문제가 만들어져요.</p>
 {% if errors %}<div class="flash error" role="alert">{% for x in errors %}{{ x }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
 <form method="post" action="/coach" enctype="multipart/form-data">
   <section class="panel">
@@ -25,14 +25,16 @@
     <div class="field"><label for="memo">선생님 메모 <span class="hint">선택 · 플랜에 반영</span></label><textarea id="memo" name="memo" rows="2" placeholder="예: 서술형에서 시간 부족, 주 2회 등원, 다음 시험 범위는 모의고사 3월">{{ form.memo or '' }}</textarea></div>
   </section>
   <section class="panel">
-    <h2><span class="step">3</span> 다음 시험 범위 지문 <span class="hint">선택 · 넣으면 맞춤 문제 세트까지 바로</span></h2>
+    <h2><span class="step">3</span> 다음 시험 범위 지문 · 목표 어법 <span class="hint">선택 · 결과 화면에서 넣어도 돼요</span></h2>
+    <div class="field"><label for="common_grammar">공통 목표 어법 <span class="hint">모든 지문에 · 여러 개는 / 로 (예: 관계대명사 what / 분사구문)</span></label><input type="text" id="common_grammar" name="common_grammar" value="{{ form.common_grammar or '' }}"></div>
     <div id="passages">{% for r in form.passages %}
       <section class="panel passage-card">
         <div class="panel-head"><h2>지문 <span data-num>{{ loop.index }}</span></h2><button class="linklike small" type="button" data-remove>이 지문 빼기</button></div>
         <div class="field"><label>제목 <span class="hint">선택</span></label><input type="text" name="p_title" value="{{ r.title or '' }}"></div>
+        <div class="field"><label>이 지문 목표 어법 <span class="hint">선택</span></label><input type="text" name="p_grammar" value="{{ r.grammar or '' }}"></div>
         <div class="field"><label>영어 지문</label><textarea name="p_text" rows="6">{{ r.text or '' }}</textarea></div>
       </section>{% endfor %}</div>
-    <p><button class="btn ghost" type="button" id="add-passage">지문 추가</button> <span class="small muted">나중에 결과 화면에서 넣어도 돼요.</span></p>
+    <p><button class="btn ghost" type="button" id="add-passage">지문 추가</button> <span class="small muted">여기 넣어 두면 결과 화면 '맞춤 문제 만들기'에 채워져 있어요.</span></p>
   </section>
   <button class="btn" type="submit">분석 · 플랜 만들기</button> <span class="small muted">1~2분쯤 걸려요.</span>
 </form>
