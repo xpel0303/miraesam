@@ -130,6 +130,9 @@ def plan_prompt(items: list[dict], st: dict, weeks: int, memo: str, name: str, t
     if memo:
         lines.append(f"선생님 메모: {memo}")
     lines.append(f"weeks 는 {weeks}개(1주차~{weeks}주차)로 만들 것.")
+    ex = exam_types(st)
+    if ex:
+        lines.append(f"mix 에는 이 시험에 나온 유형({', '.join(ex)})을 빠짐없이 넣고 각각 최소 {MIN_PER_TYPE}문항, 약한 유형은 더 많이.")
     return "\n".join(lines)
 
 
@@ -161,6 +164,33 @@ def clean_plan(raw, weeks: int) -> dict:
 
 def enough(p: dict) -> bool:
     return bool(p.get("summary") and p.get("weeks") and p.get("mix"))
+
+
+MIN_PER_TYPE = 2  # 시험에 나온 유형은 최소 이만큼 (원장님 12/22)
+
+
+def exam_types(st: dict) -> list[str]:
+    """이 시험에 나온 유형 중 변형문제로 만들 수 있는 것 (시험 순서 아니고 stats 순서)."""
+    return [s["type"] for s in (st or {}).get("types") or [] if s["type"] in VARIANT_MAP]
+
+
+def ensure_exam_min(mix: list[dict], st: dict) -> list[dict]:
+    """시험에 나온 유형은 모두 넣고 최소 MIN_PER_TYPE 문항. 합이 MAX_MIX 를 넘으면 큰 것부터 줄임."""
+    out = [dict(m) for m in mix]
+    ex = exam_types(st)
+    for m in out:
+        m["exam"] = m["type"] in ex
+        if m["exam"] and m["count"] < MIN_PER_TYPE:
+            m["count"] = MIN_PER_TYPE
+    for t in ex:
+        if not any(m["type"] == t for m in out):
+            out.append({"type": t, "count": MIN_PER_TYPE, "why": "시험에 나온 유형 — 감각 유지용 최소 문항", "exam": True})
+    while sum(m["count"] for m in out) > MAX_MIX:
+        cut = [m for m in out if m["count"] > (MIN_PER_TYPE if m["exam"] else 0)]
+        if not cut:
+            break
+        max(cut, key=lambda m: m["count"])["count"] -= 1
+    return [m for m in out if m["count"] > 0]
 
 
 def variant_counts(mix: list[dict]) -> dict[str, int]:

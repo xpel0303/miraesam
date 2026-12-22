@@ -23,7 +23,7 @@ def make_variant_set(cid: int, teacher_id: int | None) -> tuple[int | None, str]
         c = db.get(CoachPlan, cid)
         plan = (c.data or {}).get("plan") or {}
         passages = (c.options or {}).get("passages") or []
-        sel = (c.options or {}).get("counts")  # 선생님이 고친 유형별 문항 수
+        sel = (c.options or {}).get("counts")  # 선생님이 고친·추가한 유형별 문항 수
         mix = [{"type": k, "count": v} for k, v in sel.items()] if sel else (plan.get("mix") or [])
         counts = spec.variant_counts(mix)
         if not passages:
@@ -97,6 +97,7 @@ def _plan(ctx: JobContext, cid: int, key, model) -> None:
             break
     if not spec.enough(plan):
         raise llm.LLMError("플랜이 덜 만들어졌어요. '다시 시도'를 눌러 주세요.")
+    plan["mix"] = spec.ensure_exam_min(plan["mix"], st)
     d["stats"], d["plan"] = st, plan
     _set(cid, data=d, status="done", error=None)
 

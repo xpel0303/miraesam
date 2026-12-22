@@ -12,6 +12,7 @@ from .. import coach as spec
 from ..db import get_db
 from ..jobs import enqueue
 from ..models import CoachPlan, Job, StoredFile, Student, Teacher
+from .. import coach as cspec
 from ..web import current_teacher, flash, merge_grammar, render
 
 router = APIRouter(prefix="/coach")
@@ -156,7 +157,24 @@ async def create(request: Request, teacher: Teacher = Depends(current_teacher), 
 def detail(cid: int, request: Request, teacher: Teacher = Depends(current_teacher), db: Session = Depends(get_db)):
     c = _own(db, cid, teacher)
     job = db.get(Job, c.last_job_id) if c.last_job_id else None
-    return render(request, "coach/detail.html", _ctx(teacher, c=c, d=c.data or {}, job=job, busy=_busy(db, c)))
+    return render(request, "coach/detail.html", _ctx(teacher, c=c, d=c.data or {}, job=job, busy=_busy(db, c),
+                                                     mix_rows=_mix_rows(c), all_types=list(cspec.VARIANT_MAP),
+                                                     min_per=cspec.MIN_PER_TYPE))
+
+
+def _mix_rows(c) -> list[dict]:
+    """맞춤 문제 표: AI 구성 + 시험에 나온 유형(최소 문항) + 선생님이 추가했던 유형, 저장한 숫자가 있으면 그 숫자."""
+    d = c.data or {}
+    st, mix = d.get("stats") or {}, ((d.get("plan") or {}).get("mix") or [])
+    rows = cspec.ensure_exam_min(mix, st) if mix or st else []
+    sel = (c.options or {}).get("counts") or {}
+    if sel:
+        for r in rows:
+            r["count"] = max(cspec.MIN_PER_TYPE, sel.get(r["type"], 0)) if r.get("exam") else sel.get(r["type"], 0)
+        for typ, n in sel.items():
+            if typ in cspec.VARIANT_MAP and not any(r["type"] == typ for r in rows):
+                rows.append({"type": typ, "count": n, "why": "선생님이 추가한 유형", "exam": False})
+    return rows
 
 
 @router.post("/{cid}/items")
@@ -189,12 +207,20 @@ async def make_variant(cid: int, request: Request, teacher: Teacher = Depends(cu
     c = _own(db, cid, teacher)
     f = await request.form()
     passages = _passages(f)
+    from ..coach import VARIANT_MAP, MIN_PER_TYPE, exam_types
+    exam = exam_types((c.data or {}).get("stats") or {})
     counts = {}
-    for m in ((c.data or {}).get("plan") or {}).get("mix") or []:
-        v = str(f.get(f"cnt_{m['type']}") or "").strip()
-        n = int(v) if v.isdigit() else m["count"]
+    for typ in VARIANT_MAP:  # 표에 있던 유형 + '유형 추가'로 넣은 유형
+        v = str(f.get(f"cnt_{typ}") or "").strip()
+        if not v.isdigit():
+            continue
+        n = min(15, int(v))
+        if typ in exam:
+            n = max(MIN_PER_TYPE, n)  # 시험에 나온 유형은 최소 문항
         if n > 0:
-            counts[m["type"]] = min(15, n)
+            counts[typ] = n
+    for typ in exam:  # 칸이 빠져 와도 시험에 나온 유형은 최소 문항
+        counts[typ] = max(MIN_PER_TYPE, counts.get(typ, 0))
     opts = dict(c.options or {})
     opts["passages"], opts["common_grammar"], opts["counts"] = passages, str(f.get("common_grammar") or "")[:200], counts
     c.options = opts

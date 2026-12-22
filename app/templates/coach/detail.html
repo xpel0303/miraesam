@@ -38,14 +38,17 @@
 </section>
 
 <section class="panel" id="variant"><h2>맞춤 문제 구성 · 만들기</h2>
-  <p class="small muted" style="margin-top:0">AI가 제안한 구성이에요. 문항 수를 고치고(0이면 빼기), <b>시험 범위 지문과 목표 어법</b>을 넣은 뒤 '맞춤 문제 만들기'를 누르세요. 누르기 전에는 문제를 만들지 않아요.</p>
+  <p class="small muted" style="margin-top:0">AI가 제안한 구성이에요. <b>이 시험에 나온 유형</b>(📌)은 빠짐없이 들어가고 최소 {{ min_per }}문항씩 만들어요. 문항 수를 고치고(0이면 빼기, 📌 유형은 {{ min_per }} 아래로 못 내림), 필요한 유형은 '유형 추가'로 넣고, <b>시험 범위 지문과 목표 어법</b>을 넣은 뒤 '맞춤 문제 만들기'를 누르세요. 누르기 전에는 문제를 만들지 않아요.</p>
   {% if c.options.variant_id %}<p class="small">이 플랜으로 만든 <a href="/variant/{{ c.options.variant_id }}">맞춤 문제 세트</a>가 있어요. 다시 누르면 새 세트를 하나 더 만들어요.</p>{% endif %}
-  {% set sel = c.options.counts or {} %}
   <form method="post" action="/coach/{{ c.id }}/variant">
   <div class="table-wrap"><table class="list"><thead><tr><th>유형</th><th>문항 수</th><th>이유</th></tr></thead><tbody>
-  {% for m in p.mix %}<tr><td><b>{{ m.type }}</b></td><td><input type="number" name="cnt_{{ m.type }}" min="0" max="15" value="{{ sel.get(m.type, m.count) if sel else m.count }}" style="width:70px"></td><td class="small">{{ m.why }}</td></tr>{% endfor %}
+  {% for m in mix_rows %}<tr><td><b>{{ m.type }}</b>{% if m.exam %} <span class="small" title="이 시험에 나온 유형">📌</span>{% endif %}</td><td><input type="number" name="cnt_{{ m.type }}" min="{{ min_per if m.exam else 0 }}" max="15" value="{{ m.count }}" style="width:70px"></td><td class="small">{{ m.why }}</td></tr>{% endfor %}
   </tbody></table></div>
-  <div class="field" style="margin-top:10px"><label>공통 목표 어법 <span class="hint">모든 지문에 · 여러 개는 / 로{% if p.mix|selectattr('type', 'in', ['어법', '서술형(어법)'])|list %} · <b style="color:#C45F0A">어법 문제가 있어서 꼭 적어 주세요</b>{% endif %}</span></label>
+  <p id="add-type-row" style="margin:8px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+    <select id="add-type" style="width:auto"><option value="">유형 고르기</option>{% for t in all_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select>
+    <input type="number" id="add-type-n" min="1" max="15" value="3" style="width:70px"> 문항
+    <button class="btn ghost small" type="button" id="add-type-btn">+ 유형 추가</button></p>
+  <div class="field" style="margin-top:10px"><label>공통 목표 어법 <span class="hint">모든 지문에 · 여러 개는 / 로{% if mix_rows|selectattr('type', 'in', ['어법', '서술형(어법)'])|list %} · <b style="color:#C45F0A">어법 문제가 있어서 꼭 적어 주세요</b>{% endif %}</span></label>
     <input type="text" name="common_grammar" value="{{ c.options.common_grammar or '' }}" placeholder="예: 관계대명사 what / 분사구문 / 수 일치"></div>
   <div id="passages">{% for r in (c.options.passages or [{}]) %}
     <div class="passage-card"><div class="panel-head"><b>지문 <span data-num>{{ loop.index }}</span></b><button class="linklike small" type="button" data-remove>빼기</button></div>
@@ -71,6 +74,27 @@
 {% endif %}
 {% if not busy %}<form method="post" action="/coach/{{ c.id }}/delete" onsubmit="return confirm('지울까요? 올린 시험지 사진도 같이 지워져요.')"><button class="btn danger small" type="submit">지우기</button></form>{% endif %}
 <script>
+(function () {
+  const btn = document.getElementById("add-type-btn");
+  if (!btn) return;
+  const sel = document.getElementById("add-type"), num = document.getElementById("add-type-n");
+  const body = document.querySelector("#variant table.list tbody");
+  const has = (t) => !!body.querySelector('input[name="cnt_' + CSS.escape(t) + '"]');
+  const sync = () => { for (const o of sel.options) if (o.value) o.disabled = has(o.value); };
+  sync();
+  btn.addEventListener("click", () => {
+    const t = sel.value, n = Math.max(1, Math.min(15, parseInt(num.value || "0", 10) || 0));
+    if (!t) { sel.focus(); return; }
+    if (has(t)) { body.querySelector('input[name="cnt_' + CSS.escape(t) + '"]').value = n; return; }
+    const tr = document.createElement("tr");
+    tr.innerHTML = '<td><b></b> <button class="linklike small" type="button">빼기</button></td><td><input type="number" min="0" max="15" style="width:70px"></td><td class="small">선생님이 추가한 유형</td>';
+    tr.querySelector("b").textContent = t;
+    const inp = tr.querySelector("input"); inp.name = "cnt_" + t; inp.value = n;
+    tr.querySelector("button").addEventListener("click", () => { tr.remove(); sync(); });
+    body.appendChild(tr); sel.value = ""; sync();
+  });
+})();
+
 (() => {
   const box = document.getElementById("passages"), add = document.getElementById("add-passage");
   if (!box || !add) return;
