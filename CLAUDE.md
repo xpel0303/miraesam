@@ -31,6 +31,10 @@
 - 스크립트에서 `render_pdf` 를 부르면 `if __name__ == "__main__":` 안에서 (spawn 때문).
 - 고친 뒤 최소 확인: `python3 -c "import app.main"`.
 
+## DB 사용 시간 주의 (Neon 무료 100 CU-시간/달)
+- 12/24 한도 초과로 DB 가 다음 달까지 멈춤. 원인: 작업 대기열이 2초마다·keepalive 가 4분마다·알림 루프가 5분마다 DB 를 봐서 Neon 이 잠들지 못함(5분 동안 쿼리가 없어야 잠듦).
+- 고친 것: `jobs._worker` 는 작업이 없으면 10분(`IDLE_POLL`)에 한 번만 보고 새 작업은 `enqueue` 의 `_wake` 로 바로 깨움, `_keepalive` 는 DB 대신 메모리(`_active`·`_last_job`)로 판단, `push._reminder_loop` 는 30분마다. **새 백그라운드 루프를 만들 때 몇 분마다 DB 를 보게 하지 말 것.**
+
 ## 메모리 주의 (Render 512MB)
 - 흐름분석 PDF: 감자꽃 글꼴은 KS X 1001 2350자로 줄인 것(`static/fonts/gamja-korean.woff2`), 크기 맞추기는 그림 대신 같은 크기 SVG 자리표시, 렌더는 조각(chunk)으로.
 

@@ -17,6 +17,7 @@ jobs 테이블에 넣은 뒤 백그라운드 일꾼이 하나씩 처리합니다
 import logging
 from datetime import datetime, timezone
 import threading
+import time
 import traceback
 from typing import Callable
 
@@ -34,6 +35,12 @@ MAX_ATTEMPTS = 3
 _HANDLERS: dict[str, Callable[["JobContext"], dict | None]] = {}
 _stop = threading.Event()
 _wake = threading.Event()
+# DB 를 쉬게 하려고(Neon 무료는 5분 동안 쿼리가 없어야 잠들어 사용 시간이 안 늘어남, 12/24 한도 초과):
+# 작업이 없으면 대기열을 10분에 한 번만 봄 — 새 작업은 enqueue 가 _wake 로 바로 깨움
+_last_job = 0.0
+_active = 0
+_active_lock = threading.Lock()
+IDLE_POLL = 600
 _threads: list[threading.Thread] = []
 
 
@@ -145,10 +152,22 @@ def _worker():
             log.error("claim failed: %s", traceback.format_exc())
             job_id = None
         if job_id is None:
-            _wake.wait(2.0)
+            recent = time.monotonic() - _last_job < 120
+            _wake.wait(2.0 if recent else IDLE_POLL)
             _wake.clear()
             continue
-        _run(job_id)
+        _mark(1)
+        try:
+            _run(job_id)
+        finally:
+            _mark(-1)
+
+
+def _mark(d: int):
+    global _active, _last_job
+    with _active_lock:
+        _active += d
+        _last_job = time.monotonic()
 
 
 def start_workers():
@@ -180,8 +199,7 @@ def _keepalive():
         return
     while not _stop.wait(240):
         try:
-            with session_scope() as db:
-                busy = db.execute(select(Job.id).where(Job.status.in_(("queued", "running"))).limit(1)).first()
+            busy = _active > 0 or time.monotonic() - _last_job < 300  # DB 를 안 보고 서버 메모리로만 판단
             if busy:
                 urllib.request.urlopen(base.rstrip("/") + "/healthz", timeout=20).read()
         except Exception:  # noqa: BLE001

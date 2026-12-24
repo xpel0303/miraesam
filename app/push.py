@@ -175,9 +175,9 @@ def homework_remind(hid: int) -> int:
 
 
 def _reminder_loop(stop: threading.Event):
-    """마감 전날 17시~22시 사이에 한 번, 안 한 학생에게 알림."""
+    """마감 전날 17시~22시 사이에 한 번, 안 한 학생에게 알림. (30분마다 봄 — DB 를 쉬게)"""
     first = True
-    while not stop.wait(20 if first else 5 * 60):
+    while not stop.wait(20 if first else 30 * 60):  # 30분마다 (DB 가 쉬도록, 12/24 Neon 한도)
         first = False
         try:  # 단어 숙제 자동 일정: 시각이 지난 회차 내기
             from .homework.plan import catch_up
