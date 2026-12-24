@@ -422,3 +422,92 @@ document.querySelectorAll(".job[data-job-id]").forEach(watchJob);
   document.addEventListener("click", (e) => { if (e.target.closest("#add-passage")) setTimeout(attach, 0); });
   if (document.readyState !== "loading") attach();
 })();
+
+
+/* ── 목록에서 골라 지우기 · 전체 삭제 (원장님 12/24) ──
+   /<기능> 목록 화면의 표(table.list)에 칸마다 체크를 달고, 고른 자료마다 원래 있던 /<기능>/{id}/delete 를 차례로 부름
+   (지우는 방식·만드는 중 막기는 기능마다 그대로). */
+(function () {
+  const FEATS = ["analysis", "briefing", "coach", "comprehension", "essay", "exam", "final", "flow", "grammar", "mock",
+                 "paraphrase", "reading", "sentence", "summary", "textbook", "variant", "vocab", "writing"];
+  const m = location.pathname.match(/^\/([a-z]+)\/?$/);
+  if (!m || !FEATS.includes(m[1])) return;
+  const base = "/" + m[1], re = new RegExp("^" + base + "/(\\d+)$");
+  const tables = [...document.querySelectorAll("table.list")];
+  const rows = [];
+  for (const tb of tables) {
+    let any = false;
+    for (const tr of tb.querySelectorAll("tbody tr")) {
+      const a = [...tr.querySelectorAll("a[href]")].find((x) => re.test(x.getAttribute("href")));
+      const td = document.createElement("td");
+      td.className = "bulk-cell";
+      if (a) {
+        const id = a.getAttribute("href").match(re)[1];
+        const name = (a.textContent || "").trim();
+        td.innerHTML = '<input type="checkbox" class="bulk-pick">';
+        const cb = td.firstChild; cb.dataset.id = id; cb.dataset.name = name; cb.setAttribute("aria-label", name + " 고르기");
+        rows.push({ tr, cb, id, name });
+        any = true;
+      }
+      tr.insertBefore(td, tr.firstChild);
+    }
+    const hr = tb.querySelector("thead tr");
+    if (hr) {
+      const th = document.createElement("th");
+      th.className = "bulk-cell";
+      if (any) {
+        th.innerHTML = '<input type="checkbox" class="bulk-all" aria-label="이 표 전부 고르기">';
+        th.firstChild.addEventListener("change", (e) => {
+          tb.querySelectorAll(".bulk-pick").forEach((c) => { c.checked = e.target.checked; });
+          update();
+        });
+      }
+      hr.insertBefore(th, hr.firstChild);
+    }
+  }
+  if (!rows.length) return;
+  const bar = document.createElement("div");
+  bar.className = "bulk-bar";
+  bar.innerHTML = '<button type="button" class="btn ghost small bulk-del" disabled>🗑 선택 삭제</button>' +
+                  '<button type="button" class="btn ghost small bulk-delall">전체 삭제 (' + rows.length + '개)</button>' +
+                  '<span class="small muted bulk-msg">자료 앞 칸을 눌러 고른 뒤 지우세요.</span>';
+  const first = tables.find((t) => t.querySelector(".bulk-pick"));
+  (first.closest(".table-wrap") || first).before(bar);
+  const del = bar.querySelector(".bulk-del"), all = bar.querySelector(".bulk-delall"), msg = bar.querySelector(".bulk-msg");
+  function update() {
+    const n = rows.filter((r) => r.cb.checked).length;
+    del.disabled = !n;
+    del.textContent = n ? "🗑 선택 삭제 (" + n + "개)" : "🗑 선택 삭제";
+  }
+  document.addEventListener("change", (e) => { if (e.target.classList && e.target.classList.contains("bulk-pick")) update(); });
+  async function run(list, ask) {
+    if (!list.length) return;
+    if (!confirm(ask)) return;
+    del.disabled = all.disabled = true;
+    let ok = 0; const fail = [];
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      msg.textContent = "지우는 중… " + (i + 1) + " / " + list.length;
+      try {
+        const res = await fetch(base + "/" + r.id + "/delete", { method: "POST", headers: { "X-Bulk": "1" }, credentials: "same-origin" });
+        const to = new URL(res.url, location.href).pathname.replace(/\/$/, "");
+        if (res.ok && to === base) { ok++; r.tr.remove(); } else fail.push(r.name);
+      } catch (e) { fail.push(r.name); }
+    }
+    let t = ok + "개를 지웠어요.";
+    if (fail.length) t += " 못 지운 것 " + fail.length + "개(만드는 중이거나 내 자료가 아님): " + fail.slice(0, 5).join(", ") + (fail.length > 5 ? " …" : "");
+    msg.textContent = t;
+    if (!fail.length) setTimeout(() => location.reload(), 900);
+    else { del.disabled = false; all.disabled = false; update(); }
+  }
+  del.addEventListener("click", () => {
+    const list = rows.filter((r) => r.cb.checked && r.tr.isConnected);
+    run(list, "고른 자료 " + list.length + "개를 지울까요?\n지운 자료는 되살릴 수 없어요.");
+  });
+  all.addEventListener("click", () => {
+    const list = rows.filter((r) => r.tr.isConnected);
+    if (!list.length) return;
+    if (!confirm("이 목록의 자료 " + list.length + "개를 모두 지울까요?")) return;
+    run(list, "정말 전부 지울까요? 지운 자료는 되살릴 수 없어요. (" + list.length + "개)");
+  });
+})();

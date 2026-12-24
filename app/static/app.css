@@ -758,3 +758,9 @@ textarea.ocr-drop { outline: 3px dashed var(--brand); outline-offset: 2px; backg
 .cur-g { display: inline-block; background: #1B2A5C; color: #fff; border-radius: 8px; padding: 0 6px; font-size: .75rem; }
 .cur-a { color: #6B7280; font-size: .8rem; }
 .cur-fit { display: inline-block; border: 1px solid currentColor; border-radius: 8px; padding: 0 5px; font-size: .72rem; color: #059669; }
+
+/* 목록 골라 지우기 */
+.bulk-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 8px}
+table.list .bulk-cell{width:32px;text-align:center;padding-left:6px;padding-right:2px}
+table.list .bulk-cell input{width:18px;height:18px;cursor:pointer;margin:0}
+.bulk-bar .bulk-delall{color:var(--err,#c0392b)}

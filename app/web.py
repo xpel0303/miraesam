@@ -92,6 +92,8 @@ def bank_admin(teacher: Teacher = Depends(owner_only)) -> Teacher:
 
 
 def flash(request: Request, message: str, kind: str = "ok"):
+    if request.headers.get("x-bulk"):  # 목록에서 여러 개 한꺼번에 지울 때는 화면 JS 가 결과를 알려 줌
+        return
     request.session.setdefault("_flash", []).append({"kind": kind, "text": message})
 
 
